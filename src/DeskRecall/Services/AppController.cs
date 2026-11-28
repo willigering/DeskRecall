@@ -582,14 +582,14 @@ public sealed class AppController : IDisposable
         var current = _settings.Current.Restore.StartupProfile;
         var suggested = string.IsNullOrWhiteSpace(current) ? "Arbeitsplatz" : current;
         var raw = _dialogs.Prompt(
-            "Startzustand speichern",
-            "Name für diesen Zustand. Es wird gespeichert, was gerade geöffnet ist – Monitor, Position, Größe, Snap und jedes Fenster.\nTeams-Anrufe und herausgelöste Teams-Chats gehören nicht dazu: die lassen sich nicht wieder öffnen.\nGenau dieses Profil wird beim nächsten Systemstart geladen.",
+            "Profil speichern",
+            "Name für dieses Profil. Es wird gespeichert, was gerade geöffnet ist – Monitor, Position, Größe, Snap und jedes Fenster.\nTeams-Anrufe und herausgelöste Teams-Chats gehören nicht dazu: die lassen sich nicht wieder öffnen.\nGenau dieses Profil wird beim nächsten Systemstart geladen.",
             suggested,
             "Speichern");
         if (string.IsNullOrWhiteSpace(raw)) return false;
         string name;
         try { name = ProfileManager.ValidateName(raw); }
-        catch (ArgumentException ex) { _dialogs.Info("Startzustand", ex.Message); return false; }
+        catch (ArgumentException ex) { _dialogs.Info("Profil", ex.Message); return false; }
 
         if (_profiles.Exists(name) && !string.Equals(name, current, StringComparison.OrdinalIgnoreCase))
         {
@@ -601,11 +601,11 @@ public sealed class AppController : IDisposable
         try { snap = await Task.Run(() => _recorder.Capture(SessionKind.Profile)); }
         catch (Exception ex)
         {
-            _log.Error(Src, "Startzustand konnte nicht erfasst werden", ex);
-            _dialogs.Info("Startzustand", "Der Zustand konnte nicht erfasst werden: " + ex.Message);
+            _log.Error(Src, "Profil konnte nicht erfasst werden", ex);
+            _dialogs.Info("Profil", "Der Zustand konnte nicht erfasst werden: " + ex.Message);
             return false;
         }
-        if (snap.Windows.Count == 0 && !_dialogs.Confirm("Leerer Startzustand", "Es ist kein Programmfenster geöffnet. Diesen leeren Zustand beim Systemstart laden?", "Trotzdem speichern", "Abbrechen"))
+        if (snap.Windows.Count == 0 && !_dialogs.Confirm("Leeres Profil", "Es ist kein Programmfenster geöffnet. Dieses leere Profil beim Systemstart laden?", "Trotzdem speichern", "Abbrechen"))
             return false;
 
         try
@@ -615,15 +615,15 @@ public sealed class AppController : IDisposable
         }
         catch (Exception ex)
         {
-            _log.Error(Src, "Startzustand konnte nicht gespeichert werden", ex);
-            _dialogs.Info("Startzustand", ex.Message);
+            _log.Error(Src, "Profil konnte nicht gespeichert werden", ex);
+            _dialogs.Info("Profil", ex.Message);
             return false;
         }
         _settings.Update(s => { s.Restore.StartupProfile = name; s.ActiveProfile = name; });
         var omitted = _recorder.LastOmissions;
         var omittedNote = omitted.Count == 0 ? "" : " Nicht gespeichert: " + string.Join(", ", omitted.Take(4)) + (omitted.Count > 4 ? " …" : "") + ".";
-        _log.Info(Src, $"Startzustand „{name}“: {snap.Windows.Count} Fenster auf {snap.Desktops.Count} Desktops, wird beim Systemstart geladen.");
-        Notification?.Invoke("Startzustand gespeichert", $"„{name}“ wird beim Systemstart geladen ({snap.Windows.Count} Fenster, {snap.Desktops.Count} Desktops).{omittedNote}");
+        _log.Info(Src, $"Profil „{name}“: {snap.Windows.Count} Fenster auf {snap.Desktops.Count} Desktops, wird beim Systemstart geladen.");
+        Notification?.Invoke("Profil gespeichert", $"„{name}“ wird beim Systemstart geladen ({snap.Windows.Count} Fenster, {snap.Desktops.Count} Desktops).{omittedNote}");
         StatusChanged?.Invoke();
         return true;
     }

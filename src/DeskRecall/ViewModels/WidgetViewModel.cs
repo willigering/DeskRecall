@@ -28,7 +28,17 @@ public sealed class AppRowViewModel : ObservableObject
     private long _lastPrimaryHandle;
 
     public required string AppKey { get; init; }
-    public required string AppName { get; init; }
+    private string _appName = "";
+    /// <summary>Angezeigter Name (eigener Name, falls vergeben).</summary>
+    public required string AppName
+    {
+        get => _appName;
+        set { if (Set(ref _appName, value)) OnPropertyChanged(nameof(ToolTipText)); }
+    }
+    /// <summary>Ursprünglicher Name der App.</summary>
+    public string? DefaultName { get; set; }
+    public bool HasCustomName => DefaultName is not null && AppName != DefaultName;
+    public void NotifyName() => OnPropertyChanged(nameof(HasCustomName));
     public string? ExecutablePath { get; set; }
     public string? AppUserModelId { get; set; }
     public List<WindowRecord> Windows { get; set; } = new();
@@ -461,6 +471,8 @@ public sealed class WidgetViewModel : ObservableObject
             result.Add(pin);
         }
 
+        foreach (var r in result) ApplyAppAlias(r);
+
         var ordered = result.OrderBy(r => { var i = card.Apps.IndexOf(r); return i < 0 ? int.MaxValue : i; }).ToList();
         for (var i = 0; i < ordered.Count; i++)
         {
@@ -470,6 +482,42 @@ public sealed class WidgetViewModel : ObservableObject
         }
         while (card.Apps.Count > ordered.Count) card.Apps.RemoveAt(card.Apps.Count - 1);
         card.NotifyApps();
+    }
+
+    private void ApplyAppAlias(AppRowViewModel r)
+    {
+        r.DefaultName ??= r.AppName;
+        var alias = _aliases.Find("app", r.AppKey);
+        r.AppName = string.IsNullOrWhiteSpace(alias) ? r.DefaultName : alias;
+        r.NotifyName();
+    }
+
+    /// <summary>Rechtsklick → „Umbenennen“: eigener Name für die App (nur in DeskRecall). Leer setzt den Namen zurück.</summary>
+    public void RenameApp(AppRowViewModel a)
+    {
+        var raw = _dialogs.Prompt("App umbenennen",
+            $"Neuer Name für „{a.DefaultName ?? a.AppName}“ – gilt nur in DeskRecall. Leer lassen setzt den Namen zurück.",
+            a.AppName, "Speichern");
+        if (raw is null) return;
+        var name = raw.Trim();
+        if (name.Length == 0 || name == a.DefaultName) _aliases.Reset("app", a.AppKey);
+        else _aliases.Set("app", a.AppKey, name);
+        ApplyAppAlias(a);
+    }
+
+    public void ResetAppName(AppRowViewModel a)
+    {
+        _aliases.Reset("app", a.AppKey);
+        ApplyAppAlias(a);
+    }
+
+    /// <summary>Rechtsklick → „Umbenennen“ bei einem Tab: Eingabefenster (zuverlässiger als das Textfeld in der Liste).</summary>
+    public void RenameTab(TabRowViewModel tab)
+    {
+        var raw = _dialogs.Prompt("Tab umbenennen", "Neuer Name für diesen Tab – gilt nur in DeskRecall. Leer lassen setzt den Namen zurück.", tab.DisplayTitle, "Speichern");
+        if (raw is null) return;
+        _aliases.Set(tab.ProcessName, tab.Tab.Title, raw);
+        tab.SetAlias(_aliases.Find(tab.ProcessName, tab.Tab.Title));
     }
 
     static string AppExpandKey(Guid desktopId, string appKey) => desktopId.ToString("N") + ":" + appKey;
@@ -734,13 +782,13 @@ public sealed class WidgetViewModel : ObservableObject
         if (!a.IsPinnedEntry) return;
         var packaged = a.AppUserModelId is not null && (string.IsNullOrEmpty(a.ExecutablePath) || AppIdentity.IsPackagedPath(a.ExecutablePath));
         await LaunchOnDesktopAsync(a.DesktopId, new LaunchRequest(
-            !packaged ? (a.ExecutablePath ?? a.AppName) : "explorer.exe",
+            !packaged ? (a.ExecutablePath ?? a.DefaultName ?? a.AppName) : "explorer.exe",
             !packaged ? null : CommandLine.Quote("shell:AppsFolder\\" + a.AppUserModelId),
             a.ExecutablePath is null ? null : WinPath.GetDirectoryName(a.ExecutablePath),
             a.AppUserModelId,
             false,
             false,
-            a.AppName));
+            a.DefaultName ?? a.AppName));
     }
 
     private void RememberCollapsed() =>

@@ -84,7 +84,7 @@ public sealed class WidgetSettings
     public WidgetDock Dock { get; set; } = WidgetDock.Right;
     public WidgetDisplayMode Mode { get; set; } = WidgetDisplayMode.Collapsible;
     public bool AlwaysOnTop { get; set; } = true;
-    public int ExpandedWidth { get; set; } = 300;
+    public int ExpandedWidth { get; set; } = 230;
     public int OpacityPercent { get; set; } = 85;
     public int ScalePercent { get; set; } = 100;
     public FullscreenBehavior Fullscreen { get; set; } = FullscreenBehavior.AutoHide;

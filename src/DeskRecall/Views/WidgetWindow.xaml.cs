@@ -182,7 +182,7 @@ public partial class WidgetWindow : Window
         const double margin = 8;
         double width = _presentation switch
         {
-            Presentation.Expanded => Math.Clamp(w.ExpandedWidth, 260, 420) * scale,
+            Presentation.Expanded => Math.Clamp(w.ExpandedWidth, 180, 420) * scale,
             Presentation.Strip => 44 * scale,
             _ => 3,
         };
@@ -543,6 +543,9 @@ public partial class WidgetWindow : Window
             }
             menu.Items.Add(wins);
         }
+        menu.Items.Add(Item("Umbenennen …", "\uE70F", () => Dispatcher.BeginInvoke(() => _vm.RenameApp(row), DispatcherPriority.ApplicationIdle)));
+        if (row.HasCustomName)
+            menu.Items.Add(Item("Ursprünglichen Namen wiederherstellen", "\uE7A7", () => _vm.ResetAppName(row)));
         var move = new MenuItem { Header = "Verschieben nach", Icon = Glyph("\uE8DE"), IsEnabled = _vm.CanManageDesktops };
         foreach (var c in _vm.Cards)
         {
@@ -570,7 +573,7 @@ public partial class WidgetWindow : Window
         {
             menu.Items.Add(Item("Tab anzeigen", "\uE8A7", () => _vm.ActivateTabCommand.Execute(tab)));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Item("Umbenennen", "\uE70F", () => BeginTabRename(tab)));
+            menu.Items.Add(Item("Umbenennen …", "\uE70F", () => Dispatcher.BeginInvoke(() => _vm.RenameTab(tab), DispatcherPriority.ApplicationIdle)));
             menu.Items.Add(Item("Ursprünglichen Namen wiederherstellen", "\uE7A7", () => _vm.ResetTabAliasCommand.Execute(tab), tab.HasAlias));
         }
         else if (fe.DataContext is WindowItemViewModel win)

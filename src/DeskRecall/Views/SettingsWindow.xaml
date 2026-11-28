@@ -132,9 +132,9 @@
                                 </StackPanel>
                                 <Border Grid.Column="1" Height="32" Width="220" VerticalAlignment="Center" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Background="{StaticResource CardBrush}">
                                     <UniformGrid Columns="3">
-                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Schmal" IsChecked="{Binding WidthNarrow, Mode=TwoWay}" GroupName="WidgetWidthGeneral" ToolTip="280 Pixel" />
-                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Normal" IsChecked="{Binding WidthNormal, Mode=TwoWay}" GroupName="WidgetWidthGeneral" ToolTip="300 Pixel" />
-                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Breit" IsChecked="{Binding WidthWide, Mode=TwoWay}" GroupName="WidgetWidthGeneral" ToolTip="320 Pixel" />
+                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Schmal" IsChecked="{Binding WidthNarrow, Mode=TwoWay}" GroupName="WidgetWidthGeneral" ToolTip="200 Pixel" />
+                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Normal" IsChecked="{Binding WidthNormal, Mode=TwoWay}" GroupName="WidgetWidthGeneral" ToolTip="230 Pixel" />
+                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Breit" IsChecked="{Binding WidthWide, Mode=TwoWay}" GroupName="WidgetWidthGeneral" ToolTip="260 Pixel" />
                                     </UniformGrid>
                                 </Border>
                             </Grid>
@@ -520,7 +520,7 @@
                             <Button Style="{StaticResource SecondaryButton}" Content="Importieren …" Command="{Binding Profiles.ImportCommand}" Margin="0,0,8,8" />
                             <Button Style="{StaticResource DangerButton}" Content="Löschen" Command="{Binding Profiles.DeleteCommand}" Margin="0,0,8,8" />
                         </WrapPanel>
-                        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap" Text="„Standard“ ist immer die automatisch gesicherte letzte Sitzung. Die Taste „Als Startzustand speichern“ im Widget speichert den gerade offenen Zustand als Profil und lädt genau dieses Profil beim Systemstart. Beim Laden eines Profils werden fehlende Programme gestartet; geöffnete Programme werden nur nach ausdrücklicher Bestätigung geschlossen." />
+                        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap" Text="„Standard“ ist immer die automatisch gesicherte letzte Sitzung. Die Taste „Profil speichern“ im Widget speichert den gerade offenen Zustand als Profil und lädt genau dieses Profil beim Systemstart. Beim Laden eines Profils werden fehlende Programme gestartet; geöffnete Programme werden nur nach ausdrücklicher Bestätigung geschlossen." />
                     </StackPanel>
                 </ScrollViewer>
                 <!-- ===== Erscheinungsbild ===== -->
@@ -570,9 +570,9 @@
                                 </StackPanel>
                                 <Border Grid.Column="1" Height="32" Width="220" VerticalAlignment="Center" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Background="{StaticResource CardBrush}">
                                     <UniformGrid Columns="3">
-                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Schmal" IsChecked="{Binding WidthNarrow, Mode=TwoWay}" GroupName="WidgetWidthAppearance" ToolTip="280 Pixel" />
-                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Normal" IsChecked="{Binding WidthNormal, Mode=TwoWay}" GroupName="WidgetWidthAppearance" ToolTip="300 Pixel" />
-                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Breit" IsChecked="{Binding WidthWide, Mode=TwoWay}" GroupName="WidgetWidthAppearance" ToolTip="320 Pixel" />
+                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Schmal" IsChecked="{Binding WidthNarrow, Mode=TwoWay}" GroupName="WidgetWidthAppearance" ToolTip="200 Pixel" />
+                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Normal" IsChecked="{Binding WidthNormal, Mode=TwoWay}" GroupName="WidgetWidthAppearance" ToolTip="230 Pixel" />
+                                        <RadioButton Style="{StaticResource SegmentButton}" Content="Breit" IsChecked="{Binding WidthWide, Mode=TwoWay}" GroupName="WidgetWidthAppearance" ToolTip="260 Pixel" />
                                     </UniformGrid>
                                 </Border>
                             </Grid>

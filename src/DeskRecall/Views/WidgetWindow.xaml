@@ -426,10 +426,10 @@
                     </Grid>
                     <Button Style="{StaticResource PrimaryButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
                             Command="{Binding SnapshotCommand}"
-                            ToolTip="Speichert, was gerade geöffnet ist. Genau dieser Zustand wird beim Systemstart geladen.">
+                            ToolTip="Speichert, was gerade geöffnet ist, als Profil. Genau dieses Profil wird beim Systemstart geladen.">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE7C1;" Style="{StaticResource IconText}" FontSize="13" Margin="0,0,8,0" />
-                            <TextBlock Text="Als Startzustand speichern" />
+                            <TextBlock Text="Profil speichern" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource DangerButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"

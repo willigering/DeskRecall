@@ -282,7 +282,7 @@ public class SettingsServiceTests
         var path = Path.Combine(dir, "settings.json");
         File.WriteAllText(path, "{ \"schemaVersion\": 1, \"zukunftsFeature\": { \"a\": 1 }, \"widget\": { \"expandedWidth\": 300, \"neueOption\": true } }");
         var svc = new SettingsService(path, new MemoryLogService());
-        Assert.Equal(300, svc.Current.Widget.ExpandedWidth);
+        Assert.Equal(260, svc.Current.Widget.ExpandedWidth);
         svc.Update(s => s.Widget.OpacityPercent = 70);
         var text = File.ReadAllText(path);
         Assert.Contains("zukunftsFeature", text);
@@ -307,7 +307,7 @@ public class SettingsServiceTests
         var s = new AppSettings();
         s.Widget.ExpandedWidth = 5000; s.Backup.HistoryCount = 0; s.Widget.OpacityPercent = 3;
         SettingsService.Normalize(s);
-        Assert.Equal(320, s.Widget.ExpandedWidth);
+        Assert.Equal(260, s.Widget.ExpandedWidth);
         Assert.Equal(3, s.Backup.HistoryCount);
         Assert.Equal(30, s.Widget.OpacityPercent);
     }

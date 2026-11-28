@@ -1,13 +1,13 @@
 namespace DeskRecall.Core.Settings;
 
-public enum WidgetWidthPreset { Narrow = 280, Normal = 300, Wide = 320 }
+public enum WidgetWidthPreset { Narrow = 200, Normal = 230, Wide = 260 }
 
 /// <summary>Stufenbreite und Hintergrunddeckkraft des Widgets – unabhängig von WPF testbar.</summary>
 public static class WidgetAppearance
 {
     public const int MinOpacity = 30;
     public const int MaxOpacity = 100;
-    public static readonly int[] WidthSteps = { 280, 300, 320 };
+    public static readonly int[] WidthSteps = { 200, 230, 260 };
 
     public static WidgetWidthPreset FromPixels(int pixels)
     {
@@ -16,7 +16,7 @@ public static class WidgetAppearance
         foreach (var step in new[] { WidgetWidthPreset.Narrow, WidgetWidthPreset.Normal, WidgetWidthPreset.Wide })
         {
             var d = Math.Abs(pixels - (int)step);
-            if (d <= bestDist) { bestDist = d; best = step; } // bei Gleichstand die höhere Stufe (290 → Normal, 310 → Breit)
+            if (d <= bestDist) { bestDist = d; best = step; } // bei Gleichstand die höhere Stufe (215 → Normal, 245 → Breit)
         }
         return best;
     }

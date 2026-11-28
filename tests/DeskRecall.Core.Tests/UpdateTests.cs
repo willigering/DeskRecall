@@ -200,11 +200,11 @@ public class UpdateFeedTests
 public class WidgetAppearanceTests
 {
     [Theory]
-    [InlineData(260, WidgetWidthPreset.Narrow)]
-    [InlineData(280, WidgetWidthPreset.Narrow)]
-    [InlineData(290, WidgetWidthPreset.Normal)]
-    [InlineData(300, WidgetWidthPreset.Normal)]
-    [InlineData(310, WidgetWidthPreset.Wide)]
+    [InlineData(180, WidgetWidthPreset.Narrow)]
+    [InlineData(200, WidgetWidthPreset.Narrow)]
+    [InlineData(215, WidgetWidthPreset.Normal)]
+    [InlineData(230, WidgetWidthPreset.Normal)]
+    [InlineData(245, WidgetWidthPreset.Wide)]
     [InlineData(400, WidgetWidthPreset.Wide)]
     public void Snaps_width_to_nearest_step(int px, WidgetWidthPreset expected)
         => Assert.Equal(expected, WidgetAppearance.FromPixels(px));
