@@ -520,7 +520,7 @@
                             <Button Style="{StaticResource SecondaryButton}" Content="Importieren …" Command="{Binding Profiles.ImportCommand}" Margin="0,0,8,8" />
                             <Button Style="{StaticResource DangerButton}" Content="Löschen" Command="{Binding Profiles.DeleteCommand}" Margin="0,0,8,8" />
                         </WrapPanel>
-                        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap" Text="„Standard“ ist immer die automatisch gesicherte letzte Sitzung. Der Snapshot-Button im Widget speichert den gerade offenen Zustand als Profil und lädt genau dieses Profil beim Systemstart. Beim Laden eines Profils werden fehlende Programme gestartet; geöffnete Programme werden nur nach ausdrücklicher Bestätigung geschlossen." />
+                        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap" Text="„Standard“ ist immer die automatisch gesicherte letzte Sitzung. Die Taste „Als Startzustand speichern“ im Widget speichert den gerade offenen Zustand als Profil und lädt genau dieses Profil beim Systemstart. Beim Laden eines Profils werden fehlende Programme gestartet; geöffnete Programme werden nur nach ausdrücklicher Bestätigung geschlossen." />
                     </StackPanel>
                 </ScrollViewer>
                 <!-- ===== Erscheinungsbild ===== -->

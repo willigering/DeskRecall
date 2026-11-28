@@ -87,8 +87,6 @@ public sealed class AppController : IDisposable
     public bool UiActive { get; set; } = true;
     public IntPtr WidgetHandle { get; set; }
     /// <summary>Apps, die in dieser Sitzung über DeskRecall geschlossen wurden. Kommen beim nächsten Start wieder.</summary>
-    public SessionClosures Closures { get; } = new();
-
     // ---------------------------------------------------------------- Start
 
     public void Start(bool autostart)
@@ -299,7 +297,6 @@ public sealed class AppController : IDisposable
                 }
                 return new LiveState(desktops, current, windows, DateTimeOffset.Now);
             });
-            Closures.ForgetRunning(state.Windows);
 
             var skipUi = UnchangedForUi(previous, state.Desktops, state.CurrentDesktopId, state.Windows);
             Current = state;
@@ -380,7 +377,6 @@ public sealed class AppController : IDisposable
             var outcome = await Task.Run(() =>
             {
                 var snap = _recorder.Capture(kind);
-                if (kind != SessionKind.Profile) Closures.MergeInto(snap);
                 return _store.Save(snap, force: kind == SessionKind.Manual);
             });
             LastSaveFailed = outcome == SaveOutcome.Failed;
@@ -489,7 +485,6 @@ public sealed class AppController : IDisposable
             if (!_guard.IsReleased(DateTimeOffset.Now)) { _log.Info(Src, "Herunterfahren während des Start-Schutzes – vorherige Sitzung bleibt erhalten."); return; }
             if (IsRestoring) { _restoreCts?.Cancel(); _log.Info(Src, "Herunterfahren während der Wiederherstellung – keine neue Sicherung."); return; }
             var snap = _recorder.Capture(SessionKind.Shutdown);
-            Closures.MergeInto(snap);
             var prev = _store.LoadLast();
             if (!ShutdownSnapshotPolicy.ShouldAccept(prev, snap))
             {
@@ -552,6 +547,9 @@ public sealed class AppController : IDisposable
 
     public void CancelRestore() => _restoreCts?.Cancel();
 
+    /// <summary>Aktuelle Fensterliste direkt vom System (ohne die Drosselung der Widget-Aktualisierung).</summary>
+    public IReadOnlyList<WindowRecord> EnumerateWindowsNow() => _windows.EnumerateAppWindows(detailed: false);
+
     public Task<RestoreReport?> RestoreLastAsync()
     {
         var snap = _store.LoadLast();
@@ -578,25 +576,24 @@ public sealed class AppController : IDisposable
 
     /// <summary>
     /// Speichert genau den gerade offenen Zustand als Profil und lädt dieses Profil beim nächsten Systemstart.
-    /// In dieser Sitzung geschlossene Apps gehören nicht dazu.
     /// </summary>
     public async Task<bool> TakeSnapshotAsync()
     {
         var current = _settings.Current.Restore.StartupProfile;
         var suggested = string.IsNullOrWhiteSpace(current) ? "Arbeitsplatz" : current;
         var raw = _dialogs.Prompt(
-            "Snapshot",
-            "Name für diesen Zustand. Es wird gespeichert, was gerade geöffnet ist – Monitor, Position, Größe, Snap und jedes Fenster.\nAusgegraute Apps, Teams-Anrufe und herausgelöste Teams-Chats gehören nicht dazu: die lassen sich nicht wieder öffnen.\nGenau dieses Profil wird beim nächsten Systemstart geladen.",
+            "Startzustand speichern",
+            "Name für diesen Zustand. Es wird gespeichert, was gerade geöffnet ist – Monitor, Position, Größe, Snap und jedes Fenster.\nTeams-Anrufe und herausgelöste Teams-Chats gehören nicht dazu: die lassen sich nicht wieder öffnen.\nGenau dieses Profil wird beim nächsten Systemstart geladen.",
             suggested,
-            "Snapshot speichern");
+            "Speichern");
         if (string.IsNullOrWhiteSpace(raw)) return false;
         string name;
         try { name = ProfileManager.ValidateName(raw); }
-        catch (ArgumentException ex) { _dialogs.Info("Snapshot", ex.Message); return false; }
+        catch (ArgumentException ex) { _dialogs.Info("Startzustand", ex.Message); return false; }
 
         if (_profiles.Exists(name) && !string.Equals(name, current, StringComparison.OrdinalIgnoreCase))
         {
-            if (!_dialogs.Confirm("Profil ersetzen", $"Profil „{name}“ gibt es schon. Mit diesem Snapshot ersetzen und beim Systemstart laden?", "Ersetzen", "Abbrechen"))
+            if (!_dialogs.Confirm("Profil ersetzen", $"Profil „{name}“ gibt es schon. Mit dem aktuellen Zustand ersetzen und beim Systemstart laden?", "Ersetzen", "Abbrechen"))
                 return false;
         }
 
@@ -604,11 +601,11 @@ public sealed class AppController : IDisposable
         try { snap = await Task.Run(() => _recorder.Capture(SessionKind.Profile)); }
         catch (Exception ex)
         {
-            _log.Error(Src, "Snapshot fehlgeschlagen", ex);
-            _dialogs.Info("Snapshot", "Der Zustand konnte nicht erfasst werden: " + ex.Message);
+            _log.Error(Src, "Startzustand konnte nicht erfasst werden", ex);
+            _dialogs.Info("Startzustand", "Der Zustand konnte nicht erfasst werden: " + ex.Message);
             return false;
         }
-        if (snap.Windows.Count == 0 && !_dialogs.Confirm("Leerer Snapshot", "Es ist kein Programmfenster geöffnet. Diesen leeren Zustand beim Systemstart laden?", "Trotzdem speichern", "Abbrechen"))
+        if (snap.Windows.Count == 0 && !_dialogs.Confirm("Leerer Startzustand", "Es ist kein Programmfenster geöffnet. Diesen leeren Zustand beim Systemstart laden?", "Trotzdem speichern", "Abbrechen"))
             return false;
 
         try
@@ -618,15 +615,15 @@ public sealed class AppController : IDisposable
         }
         catch (Exception ex)
         {
-            _log.Error(Src, "Snapshot konnte nicht gespeichert werden", ex);
-            _dialogs.Info("Snapshot", ex.Message);
+            _log.Error(Src, "Startzustand konnte nicht gespeichert werden", ex);
+            _dialogs.Info("Startzustand", ex.Message);
             return false;
         }
         _settings.Update(s => { s.Restore.StartupProfile = name; s.ActiveProfile = name; });
         var omitted = _recorder.LastOmissions;
         var omittedNote = omitted.Count == 0 ? "" : " Nicht gespeichert: " + string.Join(", ", omitted.Take(4)) + (omitted.Count > 4 ? " …" : "") + ".";
-        _log.Info(Src, $"Snapshot „{name}“: {snap.Windows.Count} Fenster auf {snap.Desktops.Count} Desktops, wird beim Systemstart geladen.");
-        Notification?.Invoke("Snapshot gespeichert", $"„{name}“ wird beim Systemstart geladen ({snap.Windows.Count} Fenster, {snap.Desktops.Count} Desktops).{omittedNote}");
+        _log.Info(Src, $"Startzustand „{name}“: {snap.Windows.Count} Fenster auf {snap.Desktops.Count} Desktops, wird beim Systemstart geladen.");
+        Notification?.Invoke("Startzustand gespeichert", $"„{name}“ wird beim Systemstart geladen ({snap.Windows.Count} Fenster, {snap.Desktops.Count} Desktops).{omittedNote}");
         StatusChanged?.Invoke();
         return true;
     }

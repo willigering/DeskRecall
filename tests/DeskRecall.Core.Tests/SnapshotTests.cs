@@ -38,48 +38,6 @@ public class SnapLayoutMathTests
         Assert.Equal(Monitor.Bounds, SnapLayoutMath.BoundsFor(SnapLayout.FullScreen, Monitor));
     }
 }
-
-public class SessionClosureTests
-{
-    [Fact]
-    public void Merge_adds_closed_windows_once_and_a_new_handle_clears_the_closure()
-    {
-        var id = Guid.NewGuid();
-        var closures = new SessionClosures();
-        var closed = T.W("code", "a", 1, handle: 9);
-        closed.DesktopId = id;
-        closures.Remember(new SessionClosure
-        {
-            AppKey = closed.AppKey,
-            AppName = "code",
-            DesktopId = id,
-            DesktopIndex = 1,
-            Windows = new List<WindowRecord> { closed.Clone() },
-        });
-
-        var empty = new SessionSnapshot();
-        closures.MergeInto(empty);
-        var added = Assert.Single(empty.Windows);
-        Assert.Equal(0, added.Handle);
-        Assert.Equal(0, added.ProcessId);
-        Assert.Equal("code", added.ProcessName);
-
-        var present = new SessionSnapshot { Windows = { T.W("code", "noch da", 1, handle: 3) } };
-        present.Windows[0].DesktopId = id;
-        closures.MergeInto(present);
-        var kept = Assert.Single(present.Windows);
-        Assert.Equal(3, kept.Handle);
-
-        closures.ForgetRunning(new[] { closed });
-        Assert.Single(closures.ForDesktop(id, 1));
-
-        var fresh = closed.Clone();
-        fresh.Handle = 99;
-        closures.ForgetRunning(new[] { fresh });
-        Assert.Empty(closures.ForDesktop(id, 1));
-    }
-}
-
 public class StartupChoiceTests
 {
     [Fact]

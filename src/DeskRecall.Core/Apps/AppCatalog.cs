@@ -17,7 +17,7 @@ public static class AppCatalog
     private static readonly HashSet<string> SingleInstance = new(StringComparer.OrdinalIgnoreCase)
     {
         "steam", "steamwebhelper", "discord", "discordptb", "discordcanary", "spotify", "ms-teams", "teams", "slack",
-        "telegram", "whatsapp", "signal", "epicgameslauncher", "battle.net", "eadesktop", "galaxyclient", "upc",
+        "telegram", "whatsapp", "whatsapp.root", "signal", "epicgameslauncher", "battle.net", "eadesktop", "galaxyclient", "upc",
         "obs64", "teamspeak", "ts3client_win64", "thunderbird", "outlook", "olk", "onenote", "1password", "bitwarden",
         "keepassxc", "nvidia app", "nvcontainer", "msiafterburner", "rtss", "lghub", "icue", "wallpaper64",
     };
@@ -44,6 +44,7 @@ public static class AppCatalog
         ["explorer"] = "Explorer", ["windowsterminal"] = "Terminal", ["spotify"] = "Spotify", ["obs64"] = "OBS Studio",
         ["winword"] = "Word", ["excel"] = "Excel", ["powerpnt"] = "PowerPoint", ["afterfx"] = "After Effects",
         ["premiere pro"] = "Premiere Pro", ["illustrator"] = "Illustrator", ["blender"] = "Blender", ["ms-teams"] = "Teams",
+        ["whatsapp.root"] = "WhatsApp", ["whatsapp"] = "WhatsApp", ["claude"] = "Claude", ["chatgpt"] = "ChatGPT", ["onenote"] = "OneNote",
     };
 
     public static bool IsBrowser(string processName) => Browsers.ContainsKey(AppIdentity.NormalizeProcessName(processName));

@@ -61,6 +61,9 @@ public partial class WidgetWindow : Window
         IsVisibleChanged += (_, _) => UpdateTabReading();
         ExpandedPanel.IsVisibleChanged += (_, _) => UpdateTabReading();
         PreviewMouseLeftButtonDown += Root_PreviewMouseLeftButtonDown;
+        // Höhe folgt dem Inhalt: jede Größenänderung eines Bereichs passt das Fenster an.
+        foreach (var fe in new FrameworkElement[] { StatusCard, NoticeHost, CardsHost, BottomPanel })
+            fe.SizeChanged += (_, _) => QueueHeightUpdate();
     }
 
     public bool IsWidgetVisible => IsVisible;
@@ -165,7 +168,12 @@ public partial class WidgetWindow : Window
         PositionWindow();
     }
 
-    /// <summary>Positioniert das Widget am rechten/linken Rand des Arbeitsbereichs (Taskleiste bleibt frei).</summary>
+    /// <summary>Oben und unten bleibt je dieser Anteil der Arbeitsfläche frei (Fenster-X, Taskleisten-Hinweise bleiben erreichbar).</summary>
+    private const double FreeFraction = 0.25;
+    private const double MinExpandedHeight = 220;
+    private bool _heightUpdateQueued;
+
+    /// <summary>Positioniert das Widget am rechten/linken Rand des Arbeitsbereichs, so hoch wie der Inhalt und senkrecht zentriert.</summary>
     public void PositionWindow()
     {
         var w = _settings.Current.Widget;
@@ -178,11 +186,15 @@ public partial class WidgetWindow : Window
             Presentation.Strip => 44 * scale,
             _ => 3,
         };
-        double height = _presentation == Presentation.Expanded || _presentation == Presentation.Edge
-            ? work.Height - 2 * margin
-            : Math.Min(work.Height - 2 * margin, MeasureStripHeight());
+        var maxHeight = MaxBandHeight(work);
+        double height = _presentation switch
+        {
+            Presentation.Expanded => ExpandedTargetHeight(maxHeight),
+            Presentation.Edge => maxHeight,
+            _ => Math.Min(maxHeight, MeasureStripHeight()),
+        };
         var left = w.Dock == WidgetDock.Right ? work.Right - width - (_presentation == Presentation.Edge ? 0 : margin) : work.Left + (_presentation == Presentation.Edge ? 0 : margin);
-        var top = _presentation == Presentation.Strip ? work.Top + (work.Height - height) / 2 : work.Top + margin;
+        var top = work.Top + (work.Height - height) / 2;
         var animate = w.Animations && _sizeInitialized && _presentation == Presentation.Expanded
                       && (Math.Abs(Width - width) > 0.5 || Math.Abs(Left - left) > 0.5);
         if (animate)
@@ -199,6 +211,39 @@ public partial class WidgetWindow : Window
             UpdateRegion();
         }
         _sizeInitialized = true;
+    }
+
+    private static double MaxBandHeight(Rect work) => Math.Max(MinExpandedHeight, work.Height * (1 - 2 * FreeFraction));
+
+    /// <summary>Höhe des ausgeklappten Widgets: fester Rahmen (Kopf, Status, Profil, Tasten) plus Karten, begrenzt auf das mittlere Band.</summary>
+    private double ExpandedTargetHeight(double maxHeight)
+    {
+        var scale = RootScale.ScaleY;
+        if (!ExpandedPanel.IsLoaded || !ExpandedPanel.IsVisible || ExpandedPanel.ActualHeight <= 0 || CardsScroll.ActualHeight <= 0 && CardsHost.ActualHeight <= 0)
+            return Math.Min(maxHeight, 560 * scale); // noch nicht gemessen: Schätzwert, die Korrektur folgt über SizeChanged
+        var chrome = ExpandedPanel.ActualHeight - CardsScroll.ActualHeight;
+        var content = CardsHost.ActualHeight + CardsHost.Margin.Top + CardsHost.Margin.Bottom;
+        var wanted = (chrome + content) * scale;
+        return Math.Clamp(wanted, Math.Min(MinExpandedHeight, maxHeight), maxHeight);
+    }
+
+    private void QueueHeightUpdate()
+    {
+        if (_heightUpdateQueued || _presentation != Presentation.Expanded) return;
+        _heightUpdateQueued = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            _heightUpdateQueued = false;
+            if (_presentation != Presentation.Expanded || _hwnd == IntPtr.Zero || !IsVisible) return;
+            var work = GetWorkArea();
+            var height = ExpandedTargetHeight(MaxBandHeight(work));
+            var top = work.Top + (work.Height - height) / 2;
+            if (Math.Abs(Height - height) < 0.75 && Math.Abs(Top - top) < 0.75) return;
+            BeginAnimation(HeightProperty, null);
+            BeginAnimation(TopProperty, null);
+            Height = height; Top = top;
+            UpdateRegion();
+        }, DispatcherPriority.Background);
     }
 
     private void AnimateLayout(double width, double height, double left, double top)
@@ -486,7 +531,8 @@ public partial class WidgetWindow : Window
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not AppRowViewModel row || fe.ContextMenu is not { } menu) return;
         menu.Items.Clear();
-        menu.Items.Add(Item(row.IsRunning ? "In den Vordergrund holen" : "Starten", "\uE8A7", () => _vm.ActivateAppCommand.Execute(row)));
+        if (!row.IsRunning)
+            menu.Items.Add(Item("Starten", "\uE768", () => _vm.ActivateAppCommand.Execute(row)));
         if (row.Windows.Count > 1)
         {
             var wins = new MenuItem { Header = "Fenster", Icon = Glyph("\uE737") };
@@ -511,10 +557,8 @@ public partial class WidgetWindow : Window
         menu.Items.Add(new Separator());
         if (row.IsPinnedEntry)
             menu.Items.Add(Item("Von diesem Desktop entfernen", "\uE738", () => _vm.RemovePinnedAppCommand.Execute(row)));
-        if (row.IsSessionClosed)
-            menu.Items.Add(Item("Wieder öffnen", "\uE768", () => _vm.ActivateAppCommand.Execute(row)));
-        else if (row.IsRunning)
-            menu.Items.Add(Item(row.Windows.Count > 1 ? "Alle Fenster für diese Sitzung schließen …" : "Für diese Sitzung schließen …", "\uE711", () => _vm.CloseAppCommand.Execute(row)));
+        if (row.IsRunning)
+            menu.Items.Add(Item("Beenden", "\uE711", () => _vm.CloseAppCommand.Execute(row)));
         HookMenu(menu);
     }
 
@@ -531,9 +575,8 @@ public partial class WidgetWindow : Window
         }
         else if (fe.DataContext is WindowItemViewModel win)
         {
-            menu.Items.Add(Item("In den Vordergrund holen", "\uE8A7", () => _vm.ActivateWindowCommand.Execute(win)));
-            if (win.HasTabs)
-                menu.Items.Add(Item(win.IsTabsExpanded ? "Tabs einklappen" : "Tabs anzeigen", win.IsTabsExpanded ? "\uE70E" : "\uE70D", () => _vm.ToggleWindowTabsCommand.Execute(win)));
+            if (!win.HasTabs) { e.Handled = true; return; } // ein Klick holt das Fenster ohnehin nach vorn
+            menu.Items.Add(Item(win.IsTabsExpanded ? "Tabs einklappen" : "Tabs anzeigen", win.IsTabsExpanded ? "\uE70E" : "\uE70D", () => _vm.ToggleWindowTabsCommand.Execute(win)));
         }
         else { e.Handled = true; return; }
         HookMenu(menu);

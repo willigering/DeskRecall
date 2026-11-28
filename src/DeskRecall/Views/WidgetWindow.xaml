@@ -7,7 +7,7 @@
         Title="DeskRecall"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Focusable="False"
-        Width="316" Height="720" Topmost="True"
+        Width="316" Height="560" Topmost="True"
         FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource TextBrush}"
         UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
 
@@ -139,9 +139,9 @@
                                    Foreground="{StaticResource TextFaintBrush}" VerticalAlignment="Center"
                                    Visibility="{Binding CanExpand, Converter={StaticResource BoolToVis}}"
                                    ToolTip="{Binding BadgeToolTip}" />
-                        <TextBlock x:Name="WinGlyph" Grid.Column="4" Text="&#xE8A7;" Style="{StaticResource IconText}" FontSize="12" Foreground="{StaticResource TextFaintBrush}" ToolTip="Fenster in den Vordergrund holen" />
+                        <TextBlock x:Name="WinGlyph" Grid.Column="4" Text="&#xE768;" Style="{StaticResource IconText}" FontSize="12" Foreground="{StaticResource TextFaintBrush}" ToolTip="Klicken zum Starten" Visibility="Collapsed" />
                         <Button x:Name="CloseAppButton" Grid.Column="5" Style="{StaticResource IconButton}" Width="22" Height="22" FontSize="11" Margin="2,0,0,0"
-                                Content="&#xE711;" ToolTip="Für diese Sitzung schließen"
+                                Content="&#xE711;" ToolTip="Beenden"
                                 Command="{Binding DataContext.CloseAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="{Binding}"
                                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
@@ -171,12 +171,7 @@
                 <DataTrigger Binding="{Binding IsRunning}" Value="False">
                     <Setter TargetName="Row" Property="Opacity" Value="0.7" />
                     <Setter TargetName="TitleText" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="WinGlyph" Property="Text" Value="&#xE768;" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsSessionClosed}" Value="True">
-                    <Setter TargetName="Row" Property="Opacity" Value="0.4" />
-                    <Setter TargetName="TitleText" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="WinGlyph" Property="Text" Value="&#xE711;" />
+                    <Setter TargetName="WinGlyph" Property="Visibility" Value="Visible" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -319,7 +314,7 @@
                 </Grid>
 
                 <!-- Status -->
-                <Border Grid.Row="1" CornerRadius="8" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Margin="0,0,0,10">
+                <Border x:Name="StatusCard" Grid.Row="1" CornerRadius="8" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Margin="0,0,0,10">
                     <StackPanel>
                         <Grid Background="Transparent" Cursor="Hand" MouseLeftButtonUp="Status_MouseLeftButtonUp" Margin="10,7">
                             <Grid.ColumnDefinitions>
@@ -368,7 +363,7 @@
                     </StackPanel>
                 </Border>
 
-                <StackPanel Grid.Row="2">
+                <StackPanel x:Name="NoticeHost" Grid.Row="2">
                     <!-- Hinweis, wenn Desktops nicht verwaltet werden können -->
                     <Border CornerRadius="8" Background="#22F5B451" BorderBrush="#55F5B451" BorderThickness="1" Padding="10,7" Margin="0,0,0,10"
                             Visibility="{Binding CanManageDesktops, Converter={StaticResource BoolToVisInv}}">
@@ -394,8 +389,8 @@
                 </StackPanel>
 
                 <!-- Desktop-Karten -->
-                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="0,0,2,0" Margin="0,0,-4,0">
-                    <StackPanel Margin="0,2,4,0">
+                <ScrollViewer x:Name="CardsScroll" Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="0,0,2,0" Margin="0,0,-4,0">
+                    <StackPanel x:Name="CardsHost" Margin="0,2,4,0">
                         <ItemsControl x:Name="CardsList" ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource CardTemplate}" Focusable="False" />
                         <!-- Neuer Desktop: direkt unter der letzten Karte -->
                         <Button x:Name="NewDesktopButton" Style="{StaticResource GhostCardButton}" Command="{Binding AddDesktopCommand}"
@@ -409,7 +404,7 @@
                 </ScrollViewer>
 
                 <!-- Profil und Verlauf (Wiederherstellen/Sichern: Status-Feld, Verlauf, Tray-Menü) -->
-                <StackPanel Grid.Row="4" Margin="0,8,0,0">
+                <StackPanel x:Name="BottomPanel" Grid.Row="4" Margin="0,8,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -431,10 +426,10 @@
                     </Grid>
                     <Button Style="{StaticResource PrimaryButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
                             Command="{Binding SnapshotCommand}"
-                            ToolTip="Aktuellen Zustand benennen. Genau dieser Zustand wird beim Systemstart geladen.">
+                            ToolTip="Speichert, was gerade geöffnet ist. Genau dieser Zustand wird beim Systemstart geladen.">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE722;" Style="{StaticResource IconText}" FontSize="13" Margin="0,0,8,0" />
-                            <TextBlock Text="Snapshot" />
+                            <TextBlock Text="&#xE7C1;" Style="{StaticResource IconText}" FontSize="13" Margin="0,0,8,0" />
+                            <TextBlock Text="Als Startzustand speichern" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource DangerButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"

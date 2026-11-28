@@ -2,17 +2,17 @@
 
 **Desktop- und Sitzungsmanager für Windows 11** – speichert Ihre Arbeitsumgebung (Programme, virtuelle Desktops, Fensterpositionen, Monitore, Explorer-Ordner) und stellt sie nach einem Neustart automatisch wieder her.
 
-Version 1.2.8 · © 2026 Willi Gering, Gering Digital
+Version 1.2.9 · © 2026 Willi Gering, Gering Digital
 
 ---
 
 ## Schnellstart
 
-1. **Portable Version:** `DeskRecall-1.2.8-portable-win-x64.zip` entpacken (z. B. nach `C:\Tools\DeskRecall`) und `DeskRecall.exe` starten. Es wird nichts installiert, .NET muss nicht vorhanden sein.
+1. **Portable Version:** `DeskRecall-1.2.9-portable-win-x64.zip` entpacken (z. B. nach `C:\Tools\DeskRecall`) und `DeskRecall.exe` starten. Es wird nichts installiert, .NET muss nicht vorhanden sein.
    Die Datei `portable.flag` neben der EXE sorgt dafür, dass alle Daten im Unterordner `Daten` liegen. Löschen Sie sie, wenn die Daten stattdessen unter `%LOCALAPPDATA%\DeskRecall` liegen sollen.
 2. Beim ersten Start trägt sich DeskRecall in den Autostart ein (`HKCU\…\Run`, ohne Administratorrechte – abschaltbar unter *Einstellungen → Allgemein*).
 3. Arbeiten Sie normal. DeskRecall sichert automatisch bei jeder Änderung (und zusätzlich alle 2 Minuten als Sicherheitsnetz).
-4. Nach dem nächsten Windows-Start wartet DeskRecall 8 Sekunden (einstellbar) und stellt dann das **Snapshot-Profil** wieder her. Ohne Snapshot bleibt es bei der letzten Sitzung.
+4. Nach dem nächsten Windows-Start wartet DeskRecall 8 Sekunden (einstellbar) und stellt dann den **Startzustand** wieder her. Ohne gespeicherten Startzustand bleibt es bei der letzten Sitzung.
 
 > **Windows SmartScreen:** Die EXE ist nicht signiert. Beim ersten Start ggf. „Weitere Informationen → Trotzdem ausführen“ wählen.
 
@@ -30,8 +30,8 @@ Alternativ: `DeskRecall-win-x64` (framework-abhängig, klein) benötigt die **.N
 - **Papierkorb** unten rechts in jeder Karte → diesen Desktop schließen (Fenster wandern zum Nachbar-Desktop).
 - **+ Neuer Desktop** direkt unter der letzten Karte (bzw. **+** in der eingeklappten Leiste).
 - Über das Karten-Kontextmenü lässt sich die gespeicherte Fensteranordnung wiederherstellen.
-- **Schließen** (✕ an der Zeile oder Kontextmenü): beendet die App nur für diese Sitzung. Die Zeile bleibt **ausgegraut** stehen und wird beim nächsten Systemstart wieder geöffnet. Das Startprofil ändert sich dadurch nicht.
-- **Snapshot:** richtet die Desktops ein, benennt das Profil. Genau dieser offene Zustand (nicht die ausgegrauten Zeilen) wird beim nächsten Systemstart geladen.
+- **Beenden** (✕ an der Zeile oder Kontextmenü): beendet die App richtig. Alle Fenster werden normal geschlossen (Programme fragen selbst nach dem Speichern); bleibt danach nur ein Hintergrundprozess ohne Fenster übrig (z. B. WhatsApp im Infobereich), wird auch er beendet. Das Startprofil bleibt unverändert: gehört die App zum gespeicherten Startzustand, wird sie beim nächsten Systemstart wieder geöffnet.
+- **Als Startzustand speichern:** speichert, was gerade geöffnet ist (Desktops, Programme, Positionen), unter einem Namen. Genau dieser Zustand wird beim nächsten Systemstart geladen.
 - **Herunterfahren:** sichert die Sitzung, solange die Fenster noch offen sind, fordert Programme per normalem Schließen zum Speichern auf und fährt Windows danach herunter (wie das Startmenü, ohne erzwungenes Beenden). Ein Speichern-Dialog bleibt bedienbar. Derselbe Befehl steht im Tray-Menü.
 - Rechtsklick auf Karte/Programm → Kontextmenü (Umbenennen, Programm hinzufügen, Fensteranordnung wiederherstellen, Neuer Desktop, **Desktop duplizieren** (gleicher Name + gleiche Explorer-Ordner), Verschieben nach …, Auf allen Desktops anzeigen, Minimieren, Für diese Sitzung schließen, Desktop schließen).
 - Doppelklick auf den Desktop-Namen → umbenennen (Enter bestätigt, Esc bricht ab). Bei einer anderen Karte wechselt schon der erste Klick sofort den Desktop; während des Umbenennens wechselt ein Klick nicht.
@@ -39,6 +39,7 @@ Alternativ: `DeskRecall-win-x64` (framework-abhängig, klein) benötigt die **.N
 - Unten: **Profil** · **Verlauf** (jede frühere Sicherung wiederherstellen).
 - Statuszeile anklicken → Details zur Sicherung mit **Wiederherstellen** (ausgewähltes Profil bzw. letzte Sitzung) und **Jetzt sichern**. Beides gibt es auch im Tray-Menü; „Jetzt sichern“ zusätzlich unter Einstellungen → Sicherung.
 - Kopfzeile: Einstellungen, Anheften (immer im Vordergrund), Einklappen auf die ~40 px schmale Leiste.
+- Das Widget ist nur so hoch wie sein Inhalt und steht senkrecht mittig: oben und unten bleibt je ein Viertel der Arbeitsfläche frei, damit Fenster-Schaltflächen und Taskleisten-Hinweise erreichbar bleiben.
 
 Das Widget **nimmt niemals den Fokus** (WS_EX_NOACTIVATE), erscheint nicht in Alt-Tab/Taskleiste, verwendet keine Tastatur- oder Maus-Hooks und blendet sich bei Vollbildanwendungen (Spiele, Videos, Präsentationen) automatisch aus. Nur beim Umbenennen eines Desktops oder Tabs wird kurz Tastatureingabe angenommen; danach erhält das vorherige Programm den Fokus zurück.
 
@@ -51,7 +52,7 @@ Das Widget **nimmt niemals den Fokus** (WS_EX_NOACTIVATE), erscheint nicht in Al
 | Sicherung | Bei Änderungen (WinEvent-Hooks, out-of-context, gebündelt), 30 s, 1 min, 5 min oder nur manuell; zusätzlich beim Abmelden/Herunterfahren (`WM_QUERYENDSESSION`). Atomar: temporäre Datei + `File.Replace` mit `.bak`. |
 | Schutz | Eine deutlich kleinere Sicherung beim Herunterfahren ersetzt die gute periodische Sicherung nicht. Nach dem Autostart überschreibt der fast leere Startzustand die Sitzung vor dem Neustart nicht, bevor die Wiederherstellung fertig ist. |
 | Gespeichert | Prozessname, EXE-Pfad bzw. AppUserModelID (Store-Apps), Fensterklasse und -titel, virtueller Desktop (GUID + Index), Normalposition/-größe, Snap (frei, halbe Seite, Viertel, maximiert, Vollbild), Zustand (normal/minimiert/maximiert), Monitor (Gerätepfad und Skalierung), jedes Fenster einer App einzeln, Dokumentpfade aus der Befehlszeile (nur echte, existierende Dateien), Explorer-Ordner, Zeitpunkt. |
-| Wiederherstellung | Beim Systemstart das Snapshot-Profil, sonst die letzte Sitzung. Desktops abgleichen (GUID, dann Reihenfolge) → fehlende anlegen, Namen/Reihenfolge setzen → laufende Fenster zuordnen → fehlende Programme starten → läuft ein Programm ohne Fenster (z. B. Teams im Hintergrund), wird es einmal geweckt → auf Fenster warten (Splashscreens werden ignoriert, ersetzte Fenster neu zugeordnet) → Position, Snap-Zone und Zustand setzen → Fenster per HWND auf den Ziel-Desktop verschieben und prüfen, **ohne** Desktop-Wechsel → am Ende einmal den zuletzt aktiven Desktop aktivieren. |
+| Wiederherstellung | Beim Systemstart der Startzustand, sonst die letzte Sitzung. Desktops abgleichen (GUID, dann Reihenfolge) → fehlende anlegen, Namen/Reihenfolge setzen → laufende Fenster zuordnen → fehlende Programme starten → läuft ein Programm ohne Fenster (z. B. Teams im Hintergrund), wird es einmal geweckt → auf Fenster warten (Splashscreens werden ignoriert, ersetzte Fenster neu zugeordnet) → Position, Snap-Zone und Zustand setzen → Fenster per HWND auf den Ziel-Desktop verschieben und prüfen, **ohne** Desktop-Wechsel → am Ende einmal den zuletzt aktiven Desktop aktivieren. |
 | Doppelstarts | Läuft ein Programm schon, wird es nie erneut gestartet. Single-Instance-Apps (Steam, Discord, Spotify …) und Browser werden genau einmal gestartet. |
 | Browser | Firefox, Chrome, Edge, Brave, Vivaldi, Opera werden ohne URLs gestartet – ihre eigene Sitzungswiederherstellung öffnet Fenster und Tabs. DeskRecall ordnet die Fenster per Titel/Größe den Desktops zu. Im Widget werden Fenster und Tab-Titel über UI Automation angezeigt (im Hintergrund, gedrosselt, nur solange das Widget sichtbar ist). Es werden **keine** Browserdaten, URLs, Verläufe, Passwörter oder Cookies gelesen. |
 | Regeln | Pro Programm (optional Titel): Ziel-Desktop, Monitor, Startzustand, nie automatisch starten, ausschließen, live anwenden. Einzeln schaltbar, Vorrang vor der Sitzung, oberste passende Regel gewinnt je Eigenschaft. |
@@ -84,7 +85,7 @@ DeskRecall stellt die **Fensteranordnung** wieder her, nicht den **inneren Zusta
 - Programme öffnen nach dem Start, was **sie selbst** vorsehen. Browser stellen Tabs über ihre eigene Sitzungswiederherstellung wieder her (in Chrome/Edge/Brave/Vivaldi/Opera ggf. „Beim Start: Da weitermachen, wo ich aufgehört habe“ aktivieren; in Firefox „Vorherige Sitzung wiederherstellen“).
 - Dokumente/Projekte werden nur dann wieder geöffnet, wenn das Programm sie als Befehlszeilenargument erhalten hatte (z. B. VS Code, Visual Studio, Notepad++, Photoshop beim Öffnen per Doppelklick). Programme, die Projekte intern öffnen (z. B. DaVinci Resolve), starten mit ihrer eigenen Startseite/letztem Projekt.
 - Programme mit mehreren gleichartigen Fenstern ohne aussagekräftigen Titel werden bestmöglich nach Größe/Position zugeordnet.
-- Teams: ein Snapshot speichert nur das Hauptfenster („Microsoft Teams“). Anrufe und herausgelöste Chats werden nicht gespeichert und nicht wiederhergestellt.
+- Teams: der Startzustand speichert nur das Hauptfenster („Microsoft Teams“). Anrufe und herausgelöste Chats werden nicht gespeichert und nicht wiederhergestellt.
 - Läuft ein Browser schon im Hintergrund (angemeldet, aber ohne Fenster), fragt DeskRecall einmal nach. „Anmelden“ öffnet den Browser, die Anmeldung macht der Browser selbst. Es wird kein Passwort gespeichert oder gelesen.
 - Browser-Tabs: DeskRecall sieht nur, was die Tableiste per UI Automation zeigt (Titel und Auswahl, keine URLs). Eigene Tab-Namen hängen daher am Titel – ändert eine Seite ihren Titel stark, greift der eigene Name nicht mehr. Tabs in Firefox lassen sich je nach Version etwas weniger zuverlässig auswählen als in Chromium-Browsern. Tab-Gruppen und eingeklappte Gruppen zeigt der Browser ggf. nicht als einzelne Tabs.
 - Explorer: pro Explorer-Fenster wird der Ordner des aktiven Tabs wiederhergestellt, nicht alle Tabs.

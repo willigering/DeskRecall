@@ -62,6 +62,10 @@ public static class AppIdentity
         return n.ToLowerInvariant();
     }
 
+    /// <summary>Store-/MSIX-Apps liegen unter „WindowsApps“: ihre EXE lässt sich nicht direkt starten, nur über die AppUserModelID.</summary>
+    public static bool IsPackagedPath(string? path) =>
+        !string.IsNullOrEmpty(path) && path.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase);
+
     public static string KeyFor(WindowRecord w)
     {
         if (!string.IsNullOrEmpty(w.AppUserModelId) && w.Kind == AppKind.Uwp) return "aumid:" + w.AppUserModelId!.ToLowerInvariant();

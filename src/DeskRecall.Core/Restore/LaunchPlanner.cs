@@ -81,7 +81,7 @@ public static class LaunchPlanner
             var minArgs = minimized ? AppCatalog.MinimizedStartArguments(first.ProcessName) : null;
 
             // UWP / Store-Apps über ihre AppUserModelID
-            if (first.Kind == AppKind.Uwp || (string.IsNullOrEmpty(first.ExecutablePath) && !string.IsNullOrEmpty(first.AppUserModelId)))
+            if (first.Kind == AppKind.Uwp || (!string.IsNullOrEmpty(first.AppUserModelId) && (string.IsNullOrEmpty(first.ExecutablePath) || AppIdentity.IsPackagedPath(first.ExecutablePath))))
             {
                 if (string.IsNullOrEmpty(first.AppUserModelId)) { foreach (var i in items) { i.Status = RestoreItemStatus.NotFound; i.Message = "Store-App ohne Startidentität"; } continue; }
                 launches.Add(new LaunchItem

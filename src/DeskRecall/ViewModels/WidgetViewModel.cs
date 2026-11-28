@@ -31,7 +31,6 @@ public sealed class AppRowViewModel : ObservableObject
     public required string AppName { get; init; }
     public string? ExecutablePath { get; set; }
     public string? AppUserModelId { get; set; }
-    private bool _sessionClosed;
     public List<WindowRecord> Windows { get; set; } = new();
     public ObservableCollection<WindowItemViewModel> WindowItems { get; } = new();
     public long PrimaryHandle => AppRowInput.MostRecent(Windows)?.Handle ?? 0;
@@ -43,12 +42,7 @@ public sealed class AppRowViewModel : ObservableObject
     public Guid DesktopId { get; init; }
     public bool IsPinnedEntry { get; set; }
     public Guid? PinRuleId { get; set; }
-    public bool IsSessionClosed
-    {
-        get => _sessionClosed;
-        set { if (Set(ref _sessionClosed, value)) { OnPropertyChanged(nameof(IsRunning)); OnPropertyChanged(nameof(ToolTipText)); } }
-    }
-    public bool IsRunning => !IsSessionClosed && Windows.Count > 0 && PrimaryHandle != 0;
+    public bool IsRunning => Windows.Count > 0 && PrimaryHandle != 0;
 
     public ImageSource? Icon { get => _icon; set { if (Set(ref _icon, value)) foreach (var w in WindowItems) w.Icon = value; } }
     public string Title { get => _title; set => Set(ref _title, value); }
@@ -61,8 +55,7 @@ public sealed class AppRowViewModel : ObservableObject
     public string BadgeToolTip => WindowCount > 1 ? $"{WindowCount} Fenster – auf- oder zuklappen" : $"{TabCount} Tabs – auf- oder zuklappen";
     public bool IsMinimized => IsRunning && Windows.All(w => w.State == WindowShowState.Minimized);
     public string ToolTipText =>
-        IsSessionClosed ? $"{AppName}\nIn dieser Sitzung geschlossen – beim nächsten Systemstart wieder da"
-        : IsPinnedEntry && !IsRunning ? $"{AppName}\nAngepinnt – klicken zum Starten auf diesem Desktop"
+        IsPinnedEntry && !IsRunning ? $"{AppName}\nAngepinnt – klicken zum Starten auf diesem Desktop"
         : Windows.Count <= 1 ? $"{AppName}\n{Title}"
         : $"{AppName} – {Windows.Count} Fenster\n" + string.Join("\n", Windows.Take(8).Select(w => "• " + w.DisplayTitle));
 
@@ -416,7 +409,6 @@ public sealed class WidgetViewModel : ObservableObject
                 };
                 row.Icon = _icons.ForWindow(first.Handle, first.ExecutablePath, first.AppUserModelId);
             }
-            row.IsSessionClosed = false;
             row.ExecutablePath ??= first.ExecutablePath;
             row.AppUserModelId ??= first.AppUserModelId;
             row.Windows = g;
@@ -426,33 +418,6 @@ public sealed class WidgetViewModel : ObservableObject
             row.SyncWindowItems();
             SyncTabs(row);
             ApplyExpandedState(row, card.Id);
-            result.Add(row);
-        }
-        foreach (var closed in _controller.Closures.ForDesktop(card.Id, card.Index))
-        {
-            if (result.Any(r => r.AppKey == closed.AppKey)) continue;
-            if (!existing.TryGetValue(closed.AppKey, out var row) || !row.IsSessionClosed)
-            {
-                row = new AppRowViewModel
-                {
-                    AppKey = closed.AppKey,
-                    AppName = closed.AppName,
-                    ExecutablePath = closed.ExecutablePath,
-                    AppUserModelId = closed.AppUserModelId,
-                    DesktopId = card.Id,
-                    IsSessionClosed = true,
-                };
-                row.Icon = _icons.ForPath(closed.ExecutablePath);
-            }
-            row.IsSessionClosed = true;
-            row.ExecutablePath ??= closed.ExecutablePath;
-            row.AppUserModelId ??= closed.AppUserModelId;
-            row.Windows = new List<WindowRecord>();
-            row.WindowCount = 0;
-            row.Title = closed.Windows.Count > 1
-                ? $"In dieser Sitzung geschlossen · {closed.Windows.Count} Fenster"
-                : "In dieser Sitzung geschlossen";
-            row.SyncWindowItems();
             result.Add(row);
         }
         foreach (var rule in PinnedApps.ForDesktop(_settings.Current.Rules, card.Index + 1))
@@ -479,7 +444,7 @@ public sealed class WidgetViewModel : ObservableObject
                     PinRuleId = rule.Id,
                     Title = "Angepinnt",
                 };
-                pin.Icon = _icons.ForPath(rule.IconPath ?? rule.ExecutablePath);
+                pin.Icon = _icons.ForPath(rule.IconPath ?? rule.ExecutablePath, rule.AppUserModelId);
                 pin.Windows = new List<WindowRecord>();
                 pin.WindowCount = 0;
                 pin.SyncWindowItems();
@@ -766,10 +731,11 @@ public sealed class WidgetViewModel : ObservableObject
             await ActivateWindowQuietAsync(handle, a.DesktopId);
             return;
         }
-        if (!a.IsPinnedEntry && !a.IsSessionClosed) return;
+        if (!a.IsPinnedEntry) return;
+        var packaged = a.AppUserModelId is not null && (string.IsNullOrEmpty(a.ExecutablePath) || AppIdentity.IsPackagedPath(a.ExecutablePath));
         await LaunchOnDesktopAsync(a.DesktopId, new LaunchRequest(
-            a.AppUserModelId is null ? (a.ExecutablePath ?? a.AppName) : "explorer.exe",
-            a.AppUserModelId is null ? null : CommandLine.Quote("shell:AppsFolder\\" + a.AppUserModelId),
+            !packaged ? (a.ExecutablePath ?? a.AppName) : "explorer.exe",
+            !packaged ? null : CommandLine.Quote("shell:AppsFolder\\" + a.AppUserModelId),
             a.ExecutablePath is null ? null : WinPath.GetDirectoryName(a.ExecutablePath),
             a.AppUserModelId,
             false,
@@ -853,27 +819,52 @@ public sealed class WidgetViewModel : ObservableObject
         await _controller.RefreshAsync();
     }
 
+    /// <summary>
+    /// X an der Programmzeile: beendet die App richtig. Zuerst bekommen alle Fenster ein normales Schließen
+    /// (Programme fragen selbst nach, ob sie speichern sollen). Bleibt danach nur ein Hintergrundprozess ohne Fenster
+    /// übrig (z. B. WhatsApp oder Claude im Infobereich), wird er ebenfalls beendet. Offene Fenster – etwa ein
+    /// „Speichern?“-Dialog – werden nie erzwungen geschlossen.
+    /// </summary>
     private async Task CloseAppAsync(object? p)
     {
         if (p is not AppRowViewModel a || !a.IsRunning) return;
-        var n = a.Windows.Count;
-        var msg = n <= 1
-            ? $"„{a.AppName}“ nur für diese Sitzung schließen?\n\nDie Zeile bleibt ausgegraut. Beim nächsten Systemstart wird die App wieder geöffnet. Das Startprofil ändert sich nicht."
-            : $"Alle {n} Fenster von {a.AppName} nur für diese Sitzung schließen?\n\nDie Zeile bleibt ausgegraut. Beim nächsten Systemstart sind sie wieder da. Das Startprofil ändert sich nicht.";
-        if (!_dialogs.Confirm("Für diese Sitzung schließen", msg, "Schließen", "Abbrechen", danger: true)) return;
-        _controller.Closures.Remember(new SessionClosure
+        var windows = a.Windows.ToList();
+        var processes = windows.Where(w => w.ProcessId > 0).GroupBy(w => w.ProcessId)
+            .Select(g => (Pid: g.Key, Name: g.First().ProcessName, Kind: g.First().Kind)).ToList();
+        foreach (var w in windows) await _desktops.CloseWindowAsync(w.Handle);
+
+        // Auf das Schließen der Fenster warten (nicht länger als 6 s, ein Speichern-Dialog darf offen bleiben)
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(6);
+        while (DateTime.UtcNow < deadline)
         {
-            AppKey = a.AppKey,
-            AppName = a.AppName,
-            DesktopId = a.DesktopId,
-            DesktopIndex = a.Windows.FirstOrDefault()?.DesktopIndex ?? -1,
-            ExecutablePath = a.ExecutablePath ?? a.Windows.FirstOrDefault()?.ExecutablePath,
-            AppUserModelId = a.AppUserModelId ?? a.Windows.FirstOrDefault()?.AppUserModelId,
-            Windows = a.Windows.Select(w => w.Clone()).ToList(),
-        });
-        foreach (var w in a.Windows) await _desktops.CloseWindowAsync(w.Handle);
-        await Task.Delay(400);
+            var live = await Task.Run(_controller.EnumerateWindowsNow);
+            if (!windows.Any(w => live.Any(l => l.Handle == w.Handle))) break;
+            await Task.Delay(300);
+        }
+
+        // Übrig gebliebene Hintergrundprozesse ohne sichtbares Fenster beenden
+        await Task.Delay(1500);
+        var stillVisible = (await Task.Run(_controller.EnumerateWindowsNow)).Select(w => w.ProcessId).ToHashSet();
+        foreach (var (pid, name, kind) in processes)
+        {
+            if (stillVisible.Contains(pid) || kind == AppKind.Explorer || AppCatalog.IsNeverLaunch(name)) continue;
+            await Task.Run(() => TryTerminate(pid, name));
+        }
+        await Task.Delay(200);
         await _controller.RefreshAsync();
+    }
+
+    private void TryTerminate(int pid, string name)
+    {
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            if (proc.HasExited) return;
+            proc.Kill(entireProcessTree: true);
+            _log.Info("Apps", $"{name}: Hintergrundprozess beendet.");
+        }
+        catch (ArgumentException) { } // läuft nicht mehr
+        catch (Exception ex) { _log.Debug("Apps", $"{name}: Hintergrundprozess nicht beendet: {ex.Message}"); }
     }
 
     private async Task RestoreAsync()
