@@ -169,7 +169,7 @@ public partial class WidgetWindow : Window
     }
 
     /// <summary>Oben und unten bleibt je dieser Anteil der Arbeitsfläche frei (Fenster-X, Taskleisten-Hinweise bleiben erreichbar).</summary>
-    private const double FreeFraction = 0.25;
+    private const double FreeFraction = 0.15;
     private const double MinExpandedHeight = 220;
     private bool _heightUpdateQueued;
 

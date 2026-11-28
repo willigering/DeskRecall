@@ -2,13 +2,13 @@
 
 **Desktop- und Sitzungsmanager für Windows 11** – speichert Ihre Arbeitsumgebung (Programme, virtuelle Desktops, Fensterpositionen, Monitore, Explorer-Ordner) und stellt sie nach einem Neustart automatisch wieder her.
 
-Version 1.2.9 · © 2026 Willi Gering, Gering Digital
+Version 1.2.10 · © 2026 Willi Gering, Gering Digital
 
 ---
 
 ## Schnellstart
 
-1. **Portable Version:** `DeskRecall-1.2.9-portable-win-x64.zip` entpacken (z. B. nach `C:\Tools\DeskRecall`) und `DeskRecall.exe` starten. Es wird nichts installiert, .NET muss nicht vorhanden sein.
+1. **Portable Version:** `DeskRecall-1.2.10-portable-win-x64.zip` entpacken (z. B. nach `C:\Tools\DeskRecall`) und `DeskRecall.exe` starten. Es wird nichts installiert, .NET muss nicht vorhanden sein.
    Die Datei `portable.flag` neben der EXE sorgt dafür, dass alle Daten im Unterordner `Daten` liegen. Löschen Sie sie, wenn die Daten stattdessen unter `%LOCALAPPDATA%\DeskRecall` liegen sollen.
 2. Beim ersten Start trägt sich DeskRecall in den Autostart ein (`HKCU\…\Run`, ohne Administratorrechte – abschaltbar unter *Einstellungen → Allgemein*).
 3. Arbeiten Sie normal. DeskRecall sichert automatisch bei jeder Änderung (und zusätzlich alle 2 Minuten als Sicherheitsnetz).
@@ -39,7 +39,7 @@ Alternativ: `DeskRecall-win-x64` (framework-abhängig, klein) benötigt die **.N
 - Unten: **Profil** · **Verlauf** (jede frühere Sicherung wiederherstellen).
 - Statuszeile anklicken → Details zur Sicherung mit **Wiederherstellen** (ausgewähltes Profil bzw. letzte Sitzung) und **Jetzt sichern**. Beides gibt es auch im Tray-Menü; „Jetzt sichern“ zusätzlich unter Einstellungen → Sicherung.
 - Kopfzeile: Einstellungen, Anheften (immer im Vordergrund), Einklappen auf die ~40 px schmale Leiste.
-- Das Widget ist nur so hoch wie sein Inhalt und steht senkrecht mittig: oben und unten bleibt je ein Viertel der Arbeitsfläche frei, damit Fenster-Schaltflächen und Taskleisten-Hinweise erreichbar bleiben.
+- Das Widget ist nur so hoch wie sein Inhalt und steht senkrecht mittig: oben und unten bleiben je 15 % der Arbeitsfläche frei, damit Fenster-Schaltflächen und Taskleisten-Hinweise erreichbar bleiben.
 
 Das Widget **nimmt niemals den Fokus** (WS_EX_NOACTIVATE), erscheint nicht in Alt-Tab/Taskleiste, verwendet keine Tastatur- oder Maus-Hooks und blendet sich bei Vollbildanwendungen (Spiele, Videos, Präsentationen) automatisch aus. Nur beim Umbenennen eines Desktops oder Tabs wird kurz Tastatureingabe angenommen; danach erhält das vorherige Programm den Fokus zurück.
 
