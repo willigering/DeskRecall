@@ -32,11 +32,33 @@ public sealed class WindowsVirtualDesktopService : IVirtualDesktopService, IDisp
     private IApplicationViewCollection? _views;
     private IVirtualDesktopPinnedApps? _pinned;
     private DateTime _lastReinit = DateTime.MinValue;
+    private bool _retryable;           // Fehler war vermutlich vorübergehend (z. B. Explorer startet gerade neu)
+    private DateTime _retryUntilFast = DateTime.MinValue;
+    private DateTime _nextRetry = DateTime.MinValue;
+    private System.Threading.Timer? _retryTimer;
 
     public WindowsVirtualDesktopService(ILogService log, CompatibilityService compat, Func<VirtualDesktopApiOverride> overrideSet)
     {
         _log = log; _compat = compat; _override = overrideSet;
         Initialize();
+        // Fällt die interne Schnittstelle aus (Explorer-Absturz/-Neustart, Start vor der Shell), wird sie
+        // automatisch wieder aufgebaut, statt dauerhaft im Nur-Lesen-Modus zu bleiben.
+        _retryTimer = new System.Threading.Timer(_ => RetryIfNeeded(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private void RetryIfNeeded()
+    {
+        try
+        {
+            if (_backend is not null || !_retryable) return;
+            var now = DateTime.UtcNow;
+            if (now < _nextRetry) return;
+            // Die ersten 3 Minuten alle 5 s, danach alle 30 s
+            _nextRetry = now + (now < _retryUntilFast ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30));
+            Reinitialize();
+            if (_backend is not null) _log.Info(Src, "Virtual-Desktop-Schnittstelle ist wieder verfügbar.");
+        }
+        catch (Exception ex) { _log.Debug(Src, $"Automatischer Neuaufbau fehlgeschlagen: {ex.Message}"); }
     }
 
     public VirtualDesktopApiSet ActiveSet => _backend?.ApiSet ?? VirtualDesktopApiSet.PublicOnly;
@@ -67,6 +89,7 @@ public sealed class WindowsVirtualDesktopService : IVirtualDesktopService, IDisp
     private void InitializeOnComThread()
     {
         _backend = null; _views = null; _pinned = null; _shell = null; _public = null;
+        _retryable = false;
         try { _public = (IVirtualDesktopManagerPublic)Activator.CreateInstance(Type.GetTypeFromCLSID(Clsid.VirtualDesktopManager)!)!; }
         catch (Exception ex) { _log.Warn(Src, "Öffentliche Virtual-Desktop-API nicht verfügbar", ex); }
 
@@ -94,7 +117,10 @@ public sealed class WindowsVirtualDesktopService : IVirtualDesktopService, IDisp
         catch (Exception ex)
         {
             LastError = ex.Message;
-            _log.Error(Src, "ImmersiveShell nicht erreichbar – nur Lesezugriff.", ex);
+            _retryable = true;
+            _retryUntilFast = DateTime.UtcNow + TimeSpan.FromMinutes(3);
+            _nextRetry = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            _log.Error(Src, "ImmersiveShell nicht erreichbar – nur Lesezugriff, DeskRecall versucht es automatisch erneut.", ex);
             return;
         }
 
@@ -119,6 +145,9 @@ public sealed class WindowsVirtualDesktopService : IVirtualDesktopService, IDisp
             }
         }
         LastError = "Kein passender Schnittstellensatz für diesen Windows-Build gefunden.";
+        _retryable = true; // kann auch ein halb gestarteter Explorer sein – seltener erneut versuchen
+        _retryUntilFast = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        _nextRetry = DateTime.UtcNow + TimeSpan.FromSeconds(5);
         _log.Error(Src, $"{LastError} {_compat.Description}. DeskRecall arbeitet eingeschränkt (Fenster werden nicht zwischen Desktops verschoben). Ein Update von DeskRecall behebt das in der Regel.");
     }
 
