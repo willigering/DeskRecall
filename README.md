@@ -2,6 +2,8 @@
 
 Manager für virtuelle Desktops unter Windows 11. Wechsle zwischen deinen Arbeitsflächen, verschiebe Fenster von Hand oder verteile alle offenen Fenster mit einem Klick nach deinem Profil.
 
+[Projektseite auf GeringDigital](https://geringdigital.de/deskcontrol/) · [Aktuelle Version herunterladen](https://github.com/willigering/DeskRecall/releases/latest)
+
 ![Desk Control](assets/DeskControl-256.png)
 
 ## Fenster verteilen
@@ -20,6 +22,7 @@ Für einzelne Programme lässt sich dieselbe Zuordnung unabhängig vom aktiven P
 
 ## Download und vorhandene Profile
 
+- Wenn du DeskRecall bereits nutzt, findest du das Update unter **Einstellungen → Allgemein → Jetzt suchen**. Die App installiert es nach deiner Bestätigung.
 - Das portable Archiv enthält die .NET-Laufzeit. Entpacke es und starte `DeskRecall.exe`.
 - Das kleinere ZIP benötigt die [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0).
 - Der EXE- und Datenordnername bleiben mit DeskRecall kompatibel. Desk Control liest bestehende Profile und Einstellungen. Die regulären Daten liegen unter `%LOCALAPPDATA%\DeskRecall`. Mit `portable.flag` liegen sie im Unterordner `Daten` neben der EXE.
