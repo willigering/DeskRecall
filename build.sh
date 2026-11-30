@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DeskRecall – Build-Skript für Linux/macOS/WSL (Cross-Build für Windows, EnableWindowsTargeting ist gesetzt).
+# Desk Control – Build-Skript für Linux/macOS/WSL (Cross-Build für Windows, EnableWindowsTargeting ist gesetzt).
 # Erhöht die Build-Nummer, testet die Kernlogik und erstellt beide win-x64-Varianten unter ./publish.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -7,7 +7,7 @@ CONFIG="${CONFIG:-Release}"
 NUM_FILE=build-number.txt
 BUILD=$(cat "$NUM_FILE" 2>/dev/null || echo 0)
 if [[ "${NO_INCREMENT:-0}" != "1" ]]; then BUILD=$((BUILD + 1)); printf '%s' "$BUILD" > "$NUM_FILE"; fi
-echo "DeskRecall 1.2.12 – Build $BUILD"
+echo "Desk Control 2.0.0 – Build $BUILD"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
 dotnet build DeskRecall.sln -c "$CONFIG" -p:BuildNumber="$BUILD"

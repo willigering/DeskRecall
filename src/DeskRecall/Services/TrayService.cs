@@ -23,7 +23,7 @@ public sealed class TrayService : IDisposable
     private IntPtr _icon;
     private uint _taskbarCreated;
     private bool _visible;
-    private string _tip = "DeskRecall";
+    private string _tip = "Desk Control";
 
     public TrayService(ILogService log) => _log = log;
 
@@ -156,10 +156,10 @@ public sealed class TrayService : IDisposable
         // 2) Fallback: eingebettete WPF-Ressource in eine temporäre Datei schreiben
         try
         {
-            var info = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/DeskRecall.ico"));
+            var info = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/DeskControl.ico"));
             if (info is not null)
             {
-                var tmp = Path.Combine(Path.GetTempPath(), "DeskRecall-tray.ico");
+                var tmp = Path.Combine(Path.GetTempPath(), "DeskControl-tray.ico");
                 using (var fs = File.Create(tmp)) info.Stream.CopyTo(fs);
                 h = LoadImageFile(IntPtr.Zero, tmp, 1, size, size, 0x10 /* LR_LOADFROMFILE */);
             }

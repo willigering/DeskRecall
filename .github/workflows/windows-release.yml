@@ -1,4 +1,4 @@
-name: DeskRecall Windows-Release
+name: Desk Control Windows-Release
 
 on:
   workflow_dispatch:
@@ -82,8 +82,8 @@ jobs:
               with open(dest + ".sha256", "w", newline="\n") as out:
                   out.write(f"{digest}  {os.path.basename(dest)}\n")
               print(dest, os.path.getsize(dest), digest)
-          pack("publish/DeskRecall-win-x64", f"release-assets/DeskRecall-{version}-win-x64.zip")
-          pack("publish/DeskRecall-portable-win-x64", f"release-assets/DeskRecall-{version}-portable-win-x64.zip")
+          pack("publish/DeskRecall-win-x64", f"release-assets/DeskControl-{version}-win-x64.zip")
+          pack("publish/DeskRecall-portable-win-x64", f"release-assets/DeskControl-{version}-portable-win-x64.zip")
           PY
 
       - name: Versionshinweise
@@ -91,12 +91,15 @@ jobs:
         shell: bash
         run: |
           cat > Versionshinweise.txt << 'EOF'
-          DeskRecall ${{ steps.version.outputs.version }} (Build ${{ steps.version.outputs.build }})
+          Desk Control ${{ steps.version.outputs.version }} (Build ${{ steps.version.outputs.build }})
 
-          Die portable Variante (`DeskRecall-*-portable-win-x64.zip`) enthält die Laufzeit und benötigt keine Installation.
-          Die kleine Variante (`DeskRecall-*-win-x64.zip`) setzt die .NET 10 Desktop Runtime x64 voraus.
+          Die portable Variante (`DeskControl-*-portable-win-x64.zip`) enthält die Laufzeit und benötigt keine Installation.
+          Die kleine Variante (`DeskControl-*-win-x64.zip`) setzt die .NET 10 Desktop Runtime x64 voraus.
 
-          Begleitende `.sha256`-Dateien prüfen die Archive. Beim Aktualisieren aus der App werden Größe und – sofern veröffentlicht – SHA-256 geprüft. Sitzungsdaten bleiben erhalten.
+          Fenster verteilen ordnet offene Fenster nach Profil und Programmregeln zu.
+          Die Autostart-Funktion und der Programmstart aus Profilen entfallen.
+
+          Begleitende `.sha256`-Dateien prüfen die Archive. Beim Aktualisieren aus der App werden Größe und – sofern veröffentlicht – SHA-256 geprüft. Profile und Einstellungen bleiben erhalten.
           EOF
           sed -i 's/^          //' Versionshinweise.txt
 
@@ -107,9 +110,9 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         shell: bash
         run: |
-          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "DeskRecall ${VERSION}" \
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "Desk Control ${VERSION}" \
             --notes-file Versionshinweise.txt --latest \
-            "release-assets/DeskRecall-${VERSION}-win-x64.zip" \
-            "release-assets/DeskRecall-${VERSION}-win-x64.zip.sha256" \
-            "release-assets/DeskRecall-${VERSION}-portable-win-x64.zip" \
-            "release-assets/DeskRecall-${VERSION}-portable-win-x64.zip.sha256"
+            "release-assets/DeskControl-${VERSION}-win-x64.zip" \
+            "release-assets/DeskControl-${VERSION}-win-x64.zip.sha256" \
+            "release-assets/DeskControl-${VERSION}-portable-win-x64.zip" \
+            "release-assets/DeskControl-${VERSION}-portable-win-x64.zip.sha256"

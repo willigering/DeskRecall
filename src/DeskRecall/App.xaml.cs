@@ -8,7 +8,7 @@ using DeskRecall.Core.Logging;
 using DeskRecall.Core.Models;
 using DeskRecall.Core.Profiles;
 using DeskRecall.Core.Recording;
-using DeskRecall.Core.Restore;
+using DeskRecall.Core.Desktops;
 using DeskRecall.Core.Rules;
 using DeskRecall.Core.Settings;
 using DeskRecall.Core.Storage;
@@ -47,7 +47,7 @@ public partial class App : Application
             return;
         }
 
-        var autostart = e.Args.Any(a => string.Equals(a, AutostartService.AutostartArgument, StringComparison.OrdinalIgnoreCase));
+        var legacyAutostart = e.Args.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
         var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
         var paths = AppDataPaths.Resolve(exeDir, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         paths.EnsureCreated();
@@ -60,7 +60,13 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => log.Error("App", "Schwerer Fehler", ex.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, ex) => { log.Warn("App", "Unbeobachteter Task-Fehler", ex.Exception); ex.SetObserved(); };
         AsyncRelayCommand.ErrorHandler = ex => log.Error("UI", "Aktion fehlgeschlagen", ex);
-        log.Info("App", $"DeskRecall {AppInfo.Version} (Build {AppInfo.BuildNumber}) gestartet{(autostart ? " (Autostart)" : "")}");
+        LegacyAutostart.Remove(log);
+        if (legacyAutostart)
+        {
+            Shutdown();
+            return;
+        }
+        log.Info("App", $"Desk Control {AppInfo.Version} (Build {AppInfo.BuildNumber}) gestartet");
 
         try { UiNative.SetProcessShutdownParameters(0x3FF, 0); } catch { } // früh über das Herunterfahren informiert werden
 
@@ -69,8 +75,6 @@ public partial class App : Application
         log.Verbose = settings.Current.Diagnostics.VerboseLogging;
         var compat = _services.GetRequiredService<CompatibilityService>();
         log.Info("App", $"System: {compat.Description}");
-
-        SyncAutostart(settings.Current, _services.GetRequiredService<AutostartService>());
 
         _controller = _services.GetRequiredService<AppController>();
         _widget = _services.GetRequiredService<WidgetWindow>();
@@ -81,12 +85,12 @@ public partial class App : Application
         _tray.MenuRequested += BuildTrayMenu;
         _tray.QueryEndSession += () => _controller.SaveOnShutdown();
         _controller.Notification += (title, text) => _tray.ShowBalloon(title, text);
-        _controller.StatusChanged += () => _tray.SetToolTip("DeskRecall – " + (_controller.RestoreStatus ?? (_controller.LastSavedAt is { } t ? $"gesichert {t.ToLocalTime():HH:mm}" : "bereit")));
+        _controller.StatusChanged += () => _tray.SetToolTip("Desk Control – " + (_controller.RestoreStatus ?? (_controller.LastSavedAt is { } t ? $"gesichert {t.ToLocalTime():HH:mm}" : "bereit")));
         settings.Changed += s => Dispatcher.BeginInvoke(() => ApplyGlobalSettings(s));
         ApplyGlobalSettings(settings.Current);
 
         if (settings.Current.Widget.Mode != WidgetDisplayMode.TrayOnly) _widget.ShowWidget();
-        _controller.Start(autostart);
+        _controller.Start();
 
         var updates = _services.GetRequiredService<UpdateController>();
         updates.PrepareRelaunch = () =>
@@ -112,12 +116,6 @@ public partial class App : Application
         else if (!_widget.IsVisible && !(_controller?.IsFullscreen ?? false)) _widget.ShowWidget();
     }
 
-    private static void SyncAutostart(AppSettings s, AutostartService autostart)
-    {
-        if (s.General.StartWithWindows) autostart.SetEnabled(true); // aktualisiert auch einen geänderten EXE-Pfad
-        else if (autostart.IsEnabled) autostart.SetEnabled(false);
-    }
-
     private static ServiceProvider ConfigureServices(AppDataPaths paths, LoggingService log)
     {
         var sc = new ServiceCollection();
@@ -133,8 +131,6 @@ public partial class App : Application
         sc.AddSingleton<ExplorerFolderService>();
         sc.AddSingleton<IWindowManager>(sp => new WindowManager(sp.GetRequiredService<WindowsVirtualDesktopService>(), sp.GetRequiredService<MonitorManager>(),
             sp.GetRequiredService<ExplorerFolderService>(), log, () => sp.GetRequiredService<ISettingsService>().Current.Backup.CaptureDocumentPaths));
-        sc.AddSingleton<IProcessManager, ProcessManager>();
-        sc.AddSingleton<AutostartService>();
         sc.AddSingleton<IRuleEngine>(sp => new RuleEngine(() => sp.GetRequiredService<ISettingsService>().Current.Rules));
         sc.AddSingleton<ISessionStore>(sp => new SessionStore(paths, log, sp.GetRequiredService<ISettingsService>().Current.Backup.HistoryCount));
         sc.AddSingleton<IProfileManager>(sp => new ProfileManager(paths.Profiles, log));
@@ -143,10 +139,7 @@ public partial class App : Application
             sp.GetRequiredService<CompatibilityService>().Description));
         sc.AddSingleton<DialogService>();
         sc.AddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogService>());
-        sc.AddSingleton<ISessionRestorer>(sp => new SessionRestorer(sp.GetRequiredService<IWindowManager>(), sp.GetRequiredService<IVirtualDesktopService>(),
-            sp.GetRequiredService<IProcessManager>(), sp.GetRequiredService<IMonitorManager>(), sp.GetRequiredService<IRuleEngine>(), log,
-            consent: sp.GetRequiredService<DialogService>(),
-            browserSignIn: sp.GetRequiredService<DialogService>()));
+        sc.AddSingleton<WindowDistributor>();
         sc.AddSingleton<IInstalledAppSource, StartMenuAppSource>();
         sc.AddSingleton<UpdateController>();
         sc.AddSingleton<IconService>();
@@ -195,8 +188,8 @@ public partial class App : Application
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Jetzt sichern", "\uE74E", () => _ = c.SaveAsync(SessionKind.Manual)));
         menu.Items.Add(Item("Profil speichern …", "\uE7C1", () => _ = c.TakeSnapshotAsync()));
-        menu.Items.Add(Item("Letzte Sitzung wiederherstellen", "\uE777", () => _ = c.RestoreLastAsync(), !c.IsRestoring));
-        var profiles = new MenuItem { Header = "Profil laden", Icon = new TextBlock { Text = "\uE81E", FontFamily = (System.Windows.Media.FontFamily)FindResource("IconFont"), FontSize = 12 } };
+        menu.Items.Add(Item("Fenster verteilen", "\uE777", () => _ = c.RestoreProfileAsync(_services!.GetRequiredService<ISettingsService>().Current.ActiveProfile), !c.IsRestoring));
+        var profiles = new MenuItem { Header = "Nach Profil verteilen", Icon = new TextBlock { Text = "\uE81E", FontFamily = (System.Windows.Media.FontFamily)FindResource("IconFont"), FontSize = 12 } };
         try
         {
             foreach (var p in _services!.GetRequiredService<IProfileManager>().List())
@@ -208,14 +201,13 @@ public partial class App : Application
         catch { }
         profiles.IsEnabled = profiles.Items.Count > 0;
         menu.Items.Add(profiles);
-        if (c.IsRestoring) menu.Items.Add(Item("Wiederherstellung abbrechen", "\uE711", c.CancelRestore));
+        if (c.IsRestoring) menu.Items.Add(Item("Verteilung abbrechen", "\uE711", c.CancelRestore));
         menu.Items.Add(new Separator());
         var updates = _services!.GetRequiredService<UpdateController>();
         if (updates.HasUpdate)
             menu.Items.Add(Item(updates.NoticeText ?? "Aktualisierung installieren", "\uE895", () => updates.InstallCommand.Execute(null)));
         menu.Items.Add(Item("Einstellungen", "\uE713", () => OpenSettings()));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Windows herunterfahren", "\uE7E8", () => _ = c.ShutdownComputerAsync(), !c.IsRestoring && !c.IsShuttingDown));
         menu.Items.Add(Item("Beenden", "\uE7E8", () => Shutdown()));
         return menu;
     }
@@ -238,7 +230,7 @@ public partial class App : Application
             }
             _tray?.Dispose();
             _services?.Dispose();
-            _log?.Info("App", "DeskRecall beendet");
+            _log?.Info("App", "Desk Control beendet");
             (_log as IDisposable)?.Dispose();
         }
         catch { }

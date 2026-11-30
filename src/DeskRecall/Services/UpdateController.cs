@@ -95,7 +95,7 @@ public sealed class UpdateController : ObservableObject, IDisposable
             var v = string.IsNullOrEmpty(after) ? UpdateService.Display(LocalVersion ?? new Version(1, 0, 0)) : after;
             SetStatus($"Aktualisiert auf {v}.");
             _log.Info(Src, $"Erfolgreich aktualisiert auf {v}.");
-            TrayNotice?.Invoke("DeskRecall aktualisiert", $"DeskRecall {v} ist eingerichtet. Ihre Sitzungsdaten sind unverändert.");
+            TrayNotice?.Invoke("Desk Control aktualisiert", $"Desk Control {v} ist eingerichtet. Ihre Sitzungsdaten sind unverändert.");
             _skipNextAuto = true;
         }
 
@@ -145,7 +145,7 @@ public sealed class UpdateController : ObservableObject, IDisposable
                 if (manual)
                     _dialogs.Info("Keine Verbindung zum Update-Feed",
                         (result.Message ?? "Der Feed ist nicht öffentlich erreichbar.") +
-                        "\n\nDeskRecall sendet kein Zugriffstoken. Sobald die Releases öffentlich lesbar sind (oder eine öffentliche Feed-URL eingetragen ist), funktioniert die Suche.");
+                        "\n\nDesk Control sendet kein Zugriffstoken. Sobald die Releases öffentlich lesbar sind (oder eine öffentliche Feed-URL eingetragen ist), funktioniert die Suche.");
                 return;
             }
 
@@ -170,7 +170,7 @@ public sealed class UpdateController : ObservableObject, IDisposable
                 SetStatus($"Aktuell – Version {UpdateService.Display(local ?? new Version(0, 0, 0))}.");
                 if (manual)
                     _dialogs.Info("Alles aktuell",
-                        $"Sie verwenden DeskRecall {UpdateService.Display(local ?? new Version(0, 0, 0))}, das ist die neueste Version.");
+                        $"Sie verwenden Desk Control {UpdateService.Display(local ?? new Version(0, 0, 0))}, das ist die neueste Version.");
                 return;
             }
 
@@ -182,7 +182,7 @@ public sealed class UpdateController : ObservableObject, IDisposable
             {
                 _balloonedVersion = UpdateService.Display(release.Version);
                 TrayNotice?.Invoke("Update verfügbar",
-                    $"DeskRecall {UpdateService.Display(release.Version)} ist bereit. Ihre Daten bleiben beim Aktualisieren erhalten.");
+                    $"Desk Control {UpdateService.Display(release.Version)} ist bereit. Ihre Daten bleiben beim Aktualisieren erhalten.");
             }
         }
         finally { SetBusy(false); }
@@ -209,7 +209,7 @@ public sealed class UpdateController : ObservableObject, IDisposable
 
         var local = UpdateService.Display(LocalVersion ?? new Version(0, 0, 0));
         var yes = _dialogs.Confirm("Update verfügbar",
-            $"DeskRecall {v} ist verfügbar (installiert: {local}).\n\nJetzt aktualisieren? DeskRecall startet dabei neu, Ihre Sitzungsdaten bleiben erhalten.",
+            $"Desk Control {v} ist verfügbar (installiert: {local}).\n\nJetzt aktualisieren? Desk Control startet dabei neu, Ihre Sitzungsdaten bleiben erhalten.",
             "Jetzt aktualisieren", "Später");
         if (yes) await InstallAsync();
     }
@@ -237,7 +237,7 @@ public sealed class UpdateController : ObservableObject, IDisposable
         if (!UpdateService.IsWritable(folder))
         {
             _dialogs.Info("Keine Schreibrechte",
-                $"DeskRecall darf im Ordner „{folder}“ nichts ändern (z. B. unter „Programme“ ohne Administratorrechte). Entpacken Sie die portable Version in einen eigenen Ordner oder laden Sie das Update von der Release-Seite.");
+                $"Desk Control darf im Ordner „{folder}“ nichts ändern (z. B. unter „Programme“ ohne Administratorrechte). Entpacken Sie die portable Version in einen eigenen Ordner oder laden Sie das Update von der Release-Seite.");
             return;
         }
 
@@ -304,7 +304,7 @@ public sealed class UpdateController : ObservableObject, IDisposable
             _log.Warn(Src, "Update konnte nicht installiert werden", ex);
             var msg = ex is UpdateException ? ex.Message : "Beim Aktualisieren ist ein Fehler aufgetreten: " + ex.Message;
             SetStatus(msg);
-            _dialogs.Info("Update nicht möglich", msg + "\n\nDeskRecall läuft unverändert weiter. Sie können die neue Version auch selbst von der Release-Seite laden.");
+            _dialogs.Info("Update nicht möglich", msg + "\n\nDesk Control läuft unverändert weiter. Sie können die neue Version auch selbst von der Release-Seite laden.");
         }
         finally { SetBusy(false); }
     }

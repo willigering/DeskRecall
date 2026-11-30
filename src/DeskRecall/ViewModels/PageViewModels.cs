@@ -41,26 +41,9 @@ public sealed class RuleItemViewModel : ObservableObject
 
     public string DisplayName => !string.IsNullOrWhiteSpace(Rule.Name) ? Rule.Name : (AppCatalog.FriendlyName(Rule.ProcessName) ?? (Rule.ProcessName.Length > 0 ? Rule.ProcessName : "Neue Regel"));
 
-    /// <summary>Kurzbeschreibung wie in der Liste: „→ Desktop 3“, „Minimiert“, „Ausgeschlossen“ …</summary>
-    public string Summary
-    {
-        get
-        {
-            var parts = new List<string>();
-            if (Rule.Exclude) return "Ausgeschlossen";
-            if (Rule.TargetDesktop is { } d) parts.Add($"→ Desktop {d}");
-            switch (Rule.StartState)
-            {
-                case RuleStartState.Minimized: parts.Add("Minimiert"); break;
-                case RuleStartState.Maximized: parts.Add("Maximiert"); break;
-                case RuleStartState.Normal: parts.Add("Normal"); break;
-            }
-            if (Rule.TargetMonitorId is not null) parts.Add("fester Monitor");
-            if (Rule.NeverAutoStart) parts.Add("nie automatisch starten");
-            if (Rule.ApplyLive) parts.Add("live");
-            return parts.Count == 0 ? "keine Änderung" : string.Join(" · ", parts);
-        }
-    }
+    /// <summary>Ziel-Desktop oder Ausnahme für die Regelliste.</summary>
+    public string Summary => Rule.Exclude ? "Ausgeschlossen"
+        : Rule.TargetDesktop is { } desktop ? $"→ Desktop {desktop}" : "Ziel aus Profil";
 
     public bool Enabled { get => Rule.Enabled; set { Rule.Enabled = value; Changed(); } }
     public string Name { get => Rule.Name; set { Rule.Name = value ?? ""; Changed(); } }
@@ -68,9 +51,6 @@ public sealed class RuleItemViewModel : ObservableObject
     public string TitleContains { get => Rule.TitleContains ?? ""; set { Rule.TitleContains = string.IsNullOrWhiteSpace(value) ? null : value; Changed(); } }
     /// <summary>0 = kein fester Desktop, sonst 1-basiert.</summary>
     public int TargetDesktop { get => Rule.TargetDesktop ?? 0; set { Rule.TargetDesktop = value <= 0 ? null : value; Changed(); } }
-    public string TargetMonitorId { get => Rule.TargetMonitorId ?? ""; set { Rule.TargetMonitorId = string.IsNullOrEmpty(value) ? null : value; Changed(); } }
-    public RuleStartState StartState { get => Rule.StartState; set { Rule.StartState = value; Changed(); } }
-    public bool NeverAutoStart { get => Rule.NeverAutoStart; set { Rule.NeverAutoStart = value; Changed(); } }
     public bool Exclude { get => Rule.Exclude; set { Rule.Exclude = value; Changed(); } }
     public bool ApplyLive { get => Rule.ApplyLive; set { Rule.ApplyLive = value; Changed(); } }
 }
@@ -80,14 +60,13 @@ public sealed class RulesViewModel : ObservableObject
     private readonly ISettingsService _settings;
     private readonly IconService _icons;
     private readonly AppController _controller;
-    private readonly IMonitorManager _monitors;
     private readonly IDialogService _dialogs;
     private RuleItemViewModel? _selected;
     private readonly System.Windows.Threading.DispatcherTimer _commit = new() { Interval = TimeSpan.FromMilliseconds(400) };
 
-    public RulesViewModel(ISettingsService settings, IconService icons, AppController controller, IMonitorManager monitors, IDialogService dialogs)
+    public RulesViewModel(ISettingsService settings, IconService icons, AppController controller, IDialogService dialogs)
     {
-        _settings = settings; _icons = icons; _controller = controller; _monitors = monitors; _dialogs = dialogs;
+        _settings = settings; _icons = icons; _controller = controller; _dialogs = dialogs;
         _commit.Tick += (_, _) => { _commit.Stop(); _settings.Update(s => s.Rules = Items.Select(i => i.Rule).ToList()); };
         foreach (var r in _settings.Current.Rules) Items.Add(Wrap(r));
         Selected = Items.FirstOrDefault();
@@ -125,21 +104,6 @@ public sealed class RulesViewModel : ObservableObject
 
     public List<Option<int>> DesktopOptions { get; } =
         new[] { new Option<int>(0, "Wie in der Sitzung") }.Concat(Enumerable.Range(1, 12).Select(i => new Option<int>(i, $"Desktop {i}"))).ToList();
-    public List<Option<RuleStartState>> StateOptions { get; } = new()
-    {
-        new(RuleStartState.Unchanged, "Wie in der Sitzung"), new(RuleStartState.Normal, "Normal"),
-        new(RuleStartState.Minimized, "Minimiert"), new(RuleStartState.Maximized, "Maximiert"),
-    };
-    public List<Option<string>> MonitorOptions
-    {
-        get
-        {
-            var list = new List<Option<string>> { new("", "Wie in der Sitzung") };
-            try { list.AddRange(_monitors.GetMonitors().Select((m, i) => new Option<string>(m.Id, $"{i + 1}. {(string.IsNullOrEmpty(m.FriendlyName) ? m.DeviceName : m.FriendlyName)}{(m.IsPrimary ? " (Haupt)" : "")}"))); } catch { }
-            return list;
-        }
-    }
-
     public sealed record RunningAppOption(string ProcessName, string Name, ImageSource? Icon);
 
     /// <summary>Laufende Programme zur schnellen Auswahl.</summary>
@@ -206,9 +170,9 @@ public sealed class ProfilesViewModel : ObservableObject
         LoadCommand = new AsyncRelayCommand(async () =>
         {
             if (Selected is null) return;
-            if (!_dialogs.Confirm("Profil laden", $"Profil „{Selected.Name}“ wiederherstellen?\n\nFehlende Programme werden gestartet. Geöffnete Programme werden nur nach Rückfrage geschlossen.", "Laden", "Abbrechen")) return;
-            _settings.Update(s => s.ActiveProfile = Selected.Name);
-            await _controller.RestoreProfileAsync(Selected.Name);
+            var name = Selected.Name;
+            _settings.Update(s => s.ActiveProfile = name);
+            await _controller.RestoreProfileAsync(name);
         }, () => Selected is not null && !_controller.IsRestoring);
         UpdateCommand = new AsyncRelayCommand(async () =>
         {
@@ -235,13 +199,13 @@ public sealed class ProfilesViewModel : ObservableObject
         ExportCommand = new AsyncRelayCommand(async () =>
         {
             if (!IsCustom()) return;
-            var file = _dialogs.SaveFile("Profil exportieren", "DeskRecall-Profil (*.json)|*.json", Selected!.Name + ".deskrecall.json");
+            var file = _dialogs.SaveFile("Profil exportieren", "Desk-Control-Profil (*.json)|*.json", Selected!.Name + ".deskcontrol.json");
             if (file is null) return;
             await Guard(() => { _profiles.Export(Selected.Name, file); return Task.CompletedTask; });
         }, IsCustom);
         ImportCommand = new AsyncRelayCommand(async () =>
         {
-            var file = _dialogs.OpenFile("Profil importieren", "DeskRecall-Profil oder Sitzung (*.json)|*.json|Alle Dateien (*.*)|*.*");
+            var file = _dialogs.OpenFile("Profil importieren", "Desk-Control-Profil oder Sitzung (*.json)|*.json|Alle Dateien (*.*)|*.*");
             if (file is null) return;
             await Guard(() => { var p = _profiles.Import(file); _dialogs.Info("Profil importiert", $"Profil „{p.Name}“ wurde importiert."); return Task.CompletedTask; });
         });
@@ -402,7 +366,7 @@ public sealed class DiagnosticsViewModel : ObservableObject
         var b = _compat.Build;
         var lines = new List<string>
         {
-            $"DeskRecall {AppInfo.Version} (Build {AppInfo.BuildNumber}), .NET {Environment.Version}, {(Environment.Is64BitProcess ? "64-Bit" : "32-Bit")}",
+            $"Desk Control {AppInfo.Version} (Build {AppInfo.BuildNumber}), .NET {Environment.Version}, {(Environment.Is64BitProcess ? "64-Bit" : "32-Bit")}",
             $"Windows: {_compat.Description}",
             $"Virtuelle Desktops: {_vd.BackendDescription}",
             $"Schnittstellensatz: {(_vd is WindowsVirtualDesktopService w ? w.ActiveSet.ToString() : "–")} (Einstellung: {_settings.Current.Desktops.ApiOverride})",
@@ -425,8 +389,8 @@ public sealed class DiagnosticsViewModel : ObservableObject
         Report = string.Join("\n", lines);
 
         var r = _controller.LastReport;
-        LastRestore = r is null ? "Seit dem Start wurde noch nichts wiederhergestellt."
-            : r.Summary + "\n" + string.Join("\n", r.Items.Select(i => $"• {i.Saved.FriendlyName}: {Core.Restore.SessionRestorer.StatusText(i.Status)}{(string.IsNullOrEmpty(i.Message) ? "" : " – " + i.Message)}"));
+        LastRestore = r is null ? "Seit dem Start wurden noch keine Fenster verteilt."
+            : r.Summary + "\n" + string.Join("\n", r.Items.Select(i => $"• {i.Window.FriendlyName}: {i.Description}"));
 
         Entries.Clear();
         foreach (var e in Log.Recent.Reverse()) Entries.Add(e);

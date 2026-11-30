@@ -159,8 +159,8 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// Portable: „DeskRecall-*-portable-win-x64.zip“.
-    /// Framework-abhängig: „DeskRecall-*-win-x64.zip“ ohne „portable“ und ohne „source“.
+    /// Portable: „DeskControl-*-portable-win-x64.zip“.
+    /// Framework-abhängig: „DeskControl-*-win-x64.zip“ ohne „portable“ und ohne „source“.
     /// Geteilte Teile (teilNvonM) und Quelltext-Archive werden nie gewählt.
     /// </summary>
     public static string? SelectAsset(IEnumerable<string> names, UpdateChannel channel)
@@ -174,13 +174,13 @@ public static class UpdateService
         var zips = names.Where(n => IsZip(n) && !IsPart(n) && !IsSource(n)).ToList();
         if (channel == UpdateChannel.Portable)
         {
-            return zips.FirstOrDefault(n => Regex.IsMatch(n, @"^DeskRecall-[\d.]+-portable-win-x64\.zip$", RegexOptions.IgnoreCase))
+            return zips.FirstOrDefault(n => Regex.IsMatch(n, @"^(?:DeskControl|DeskRecall)-[\d.]+-portable-win-x64\.zip$", RegexOptions.IgnoreCase))
                 ?? zips.FirstOrDefault(n => IsPortable(n) && IsWin(n))
                 ?? zips.FirstOrDefault(IsPortable)
                 ?? (zips.Count == 1 && !IsPortable(zips[0]) ? null : zips.Count == 1 ? zips[0] : null);
         }
 
-        return zips.FirstOrDefault(n => Regex.IsMatch(n, @"^DeskRecall-[\d.]+-win-x64\.zip$", RegexOptions.IgnoreCase) && !IsPortable(n))
+        return zips.FirstOrDefault(n => Regex.IsMatch(n, @"^(?:DeskControl|DeskRecall)-[\d.]+-win-x64\.zip$", RegexOptions.IgnoreCase) && !IsPortable(n))
             ?? zips.FirstOrDefault(n => IsWin(n) && !IsPortable(n))
             ?? zips.FirstOrDefault(n => !IsPortable(n));
     }

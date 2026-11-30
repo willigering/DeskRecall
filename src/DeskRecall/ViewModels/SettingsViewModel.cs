@@ -9,7 +9,6 @@ using DeskRecall.Core.Apps;
 using DeskRecall.Core.Logging;
 using DeskRecall.Core.Models;
 using DeskRecall.Core.Profiles;
-using DeskRecall.Core.Restore;
 using DeskRecall.Core.Rules;
 using DeskRecall.Core.Settings;
 using DeskRecall.Core.Update;
@@ -33,15 +32,14 @@ public sealed class NavItem
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly ISettingsService _settings;
-    private readonly AutostartService _autostart;
     private readonly DispatcherTimer _commitTimer;
     private NavItem _selectedPage;
 
-    public SettingsViewModel(ISettingsService settings, AutostartService autostart, RulesViewModel rules, ProfilesViewModel profiles,
+    public SettingsViewModel(ISettingsService settings, RulesViewModel rules, ProfilesViewModel profiles, IProfileManager profileStore,
         HistoryViewModel history, DiagnosticsViewModel diagnostics, AppController controller, IMonitorManager monitors, IVirtualDesktopService vd, ISessionStore store,
         UpdateController updates)
     {
-        _settings = settings; _autostart = autostart; _store = store;
+        _settings = settings; _store = store; _profileStore = profileStore;
         Rules = rules; Profiles = profiles; History = history; Diagnostics = diagnostics;
         _controller = controller; _monitors = monitors; _vd = vd;
         Updates = updates;
@@ -51,7 +49,7 @@ public sealed class SettingsViewModel : ObservableObject
         {
             new NavItem { Key = "general", Title = "Allgemein", Glyph = "\uE80F" },
             new NavItem { Key = "backup", Title = "Sicherung", Glyph = "\uE753" },
-            new NavItem { Key = "restore", Title = "Wiederherstellung", Glyph = "\uE777" },
+            new NavItem { Key = "restore", Title = "Fensterverteilung", Glyph = "\uE777" },
             new NavItem { Key = "rules", Title = "Programmregeln", Glyph = "\uE8FD" },
             new NavItem { Key = "profiles", Title = "Profile", Glyph = "\uE81E" },
             new NavItem { Key = "appearance", Title = "Erscheinungsbild", Glyph = "\uE790" },
@@ -66,7 +64,7 @@ public sealed class SettingsViewModel : ObservableObject
         foreach (var t in S.Exclusions.TitleContains) ExcludedTitles.Add(t);
 
         SaveNowCommand = new AsyncRelayCommand(async () => { await _controller.SaveAsync(SessionKind.Manual); });
-        RestoreNowCommand = new AsyncRelayCommand(async () => { await _controller.RestoreLastAsync(); }, () => !_controller.IsRestoring);
+        RestoreNowCommand = new AsyncRelayCommand(async () => { await _controller.RestoreProfileAsync(S.ActiveProfile); }, () => !_controller.IsRestoring);
         DryRunCommand = new AsyncRelayCommand(DryRunAsync, () => !_controller.IsRestoring);
         AddExcludedProcessCommand = new RelayCommand(() => AddTo(ExcludedProcesses, NewExcludedProcess, v => NewExcludedProcess = v, list => S.Exclusions.ProcessNames = list));
         RemoveExcludedProcessCommand = new RelayCommand(p => { if (p is string s) { ExcludedProcesses.Remove(s); S.Exclusions.ProcessNames = ExcludedProcesses.ToList(); Commit(); } });
@@ -78,6 +76,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     private readonly AppController _controller;
     private readonly ISessionStore _store;
+    private readonly IProfileManager _profileStore;
     private readonly IMonitorManager _monitors;
     private readonly IVirtualDesktopService _vd;
 
@@ -152,7 +151,6 @@ public sealed class SettingsViewModel : ObservableObject
         new(SaveMode.Every5Minutes, "Alle 5 Minuten"),
         new(SaveMode.ManualOnly, "Nur manuell"),
     };
-    public List<Option<ElevationPolicy>> ElevationOptions { get; } = new() { new(ElevationPolicy.Skip, "Überspringen"), new(ElevationPolicy.Ask, "Jedes Mal nachfragen") };
     public List<Option<MonitorFallback>> MonitorFallbackOptions { get; } = new() { new(MonitorFallback.Primary, "Hauptmonitor"), new(MonitorFallback.Nearest, "Nächstgelegener Monitor") };
     public List<Option<VirtualDesktopApiOverride>> ApiOptions { get; } = new()
     {
@@ -166,16 +164,8 @@ public sealed class SettingsViewModel : ObservableObject
 
     // ---------------------------------------------------------------- Allgemein
 
-    public bool StartWithWindows
-    {
-        get => S.General.StartWithWindows;
-        set { S.General.StartWithWindows = value; _autostart.SetEnabled(value); Commit(); }
-    }
     public bool RunInBackground { get => S.General.RunInBackground; set { S.General.RunInBackground = value; Commit(); } }
-    public bool AutoRestoreOnStartup { get => S.General.AutoRestoreOnStartup; set { S.General.AutoRestoreOnStartup = value; Commit(); } }
-    public string StartupProfileHint => string.IsNullOrWhiteSpace(S.Restore.StartupProfile)
-        ? "Beim Systemstart wird die letzte Sitzung geladen. Mit „Profil speichern“ im Widget legen Sie fest, welches Profil stattdessen geladen wird."
-        : $"Beim Systemstart wird das Profil „{S.Restore.StartupProfile}“ geladen.";
+    public bool AssignNewWindows { get => S.General.AssignNewWindows; set { S.General.AssignNewWindows = value; Commit(); } }
     public bool ShowTrayIcon { get => S.General.ShowTrayIcon; set { S.General.ShowTrayIcon = value; Commit(); } }
 
     public WidgetDock Dock { get => S.Widget.Dock; set { S.Widget.Dock = value; Commit(); } }
@@ -222,16 +212,8 @@ public sealed class SettingsViewModel : ObservableObject
     public bool CaptureDocumentPaths { get => S.Backup.CaptureDocumentPaths; set { S.Backup.CaptureDocumentPaths = value; Commit(); } }
     public AsyncRelayCommand SaveNowCommand { get; }
 
-    // ---------------------------------------------------------------- Wiederherstellung
+    // ---------------------------------------------------------------- Fensterverteilung
 
-    public int StartupDelay { get => S.Restore.StartupDelaySeconds; set { S.Restore.StartupDelaySeconds = value; Commit(); } }
-    public bool LaunchMissingApps { get => S.Restore.LaunchMissingApps; set { S.Restore.LaunchMissingApps = value; Commit(); } }
-    public int WindowTimeout { get => S.Restore.WindowTimeoutSeconds; set { S.Restore.WindowTimeoutSeconds = value; Commit(); } }
-    public bool RestoreExplorerFolders { get => S.Restore.RestoreExplorerFolders; set { S.Restore.RestoreExplorerFolders = value; Commit(); } }
-    public bool UseBrowserSessionRestore { get => S.Restore.UseBrowserSessionRestore; set { S.Restore.UseBrowserSessionRestore = value; Commit(); } }
-    public bool ActivateLastDesktop { get => S.Restore.ActivateLastDesktop; set { S.Restore.ActivateLastDesktop = value; Commit(); } }
-    public ElevationPolicy ElevatedApps { get => S.Restore.ElevatedApps; set { S.Restore.ElevatedApps = value; Commit(); } }
-    public int LaunchStagger { get => S.Restore.LaunchStaggerMilliseconds; set { S.Restore.LaunchStaggerMilliseconds = value; Commit(); } }
     public AsyncRelayCommand RestoreNowCommand { get; }
     public AsyncRelayCommand DryRunCommand { get; }
 
@@ -240,12 +222,12 @@ public sealed class SettingsViewModel : ObservableObject
 
     private async Task DryRunAsync()
     {
-        var snap = _store.LoadLast();
-        if (snap is null) { DryRunResult = "Es gibt noch keine gespeicherte Sitzung."; return; }
-        DryRunResult = "Probelauf läuft …";
-        var report = await _controller.RestoreAsync(snap, "Probelauf", offerCloseExtras: false, dryRun: true);
-        if (report is null) { DryRunResult = "Probelauf nicht möglich (siehe Diagnose)."; return; }
-        var lines = report.Items.Select(i => $"• {i.Saved.FriendlyName}: {SessionRestorer.StatusText(i.Status)}{(string.IsNullOrEmpty(i.Message) ? "" : " – " + i.Message)}");
+        var active = S.ActiveProfile;
+        var snap = active == SessionProfile.DefaultName ? _store.LoadLast() : _profileStore.Get(active)?.Snapshot;
+        DryRunResult = "Vorschau läuft …";
+        var report = await _controller.DistributeAsync(snap, active, preview: true);
+        if (report is null) { DryRunResult = "Vorschau nicht möglich. Details stehen in der Diagnose."; return; }
+        var lines = report.Items.Select(i => $"• {i.Window.FriendlyName}: {i.Description}");
         DryRunResult = report.Summary + "\n" + string.Join("\n", lines.Take(40));
     }
 
@@ -258,7 +240,6 @@ public sealed class SettingsViewModel : ObservableObject
     // ---------------------------------------------------------------- Virtuelle Desktops
 
     public bool CreateMissingDesktops { get => S.Desktops.CreateMissingDesktops; set { S.Desktops.CreateMissingDesktops = value; Commit(); } }
-    public bool RestoreNamesAndOrder { get => S.Desktops.RestoreNamesAndOrder; set { S.Desktops.RestoreNamesAndOrder = value; Commit(); } }
     public VirtualDesktopApiOverride ApiOverride
     {
         get => S.Desktops.ApiOverride;

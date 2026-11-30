@@ -1,5 +1,5 @@
 <#
-  DeskRecall – Build-Skript (Windows, PowerShell 5+/7)
+  Desk Control – Build-Skript (Windows, PowerShell 5+/7)
   Erhöht die Build-Nummer, führt die Tests aus und erstellt:
     publish\DeskRecall-win-x64\            (framework-abhängig, benötigt .NET 10 Desktop Runtime)
     publish\DeskRecall-portable-win-x64\   (eigenständige Einzeldatei, keine Installation nötig)
@@ -18,7 +18,7 @@ $numberFile = Join-Path $PSScriptRoot "build-number.txt"
 $build = [int]((Get-Content $numberFile -ErrorAction SilentlyContinue) -as [int])
 if ($build -lt 1) { $build = 0 }
 if (-not $NoIncrement) { $build++; Set-Content -Path $numberFile -Value $build -NoNewline }
-Write-Host "DeskRecall 1.2.12 – Build $build" -ForegroundColor Magenta
+Write-Host "Desk Control 2.0.0 – Build $build" -ForegroundColor Magenta
 
 dotnet build DeskRecall.sln -c $Configuration -p:BuildNumber=$build
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }

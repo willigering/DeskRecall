@@ -4,7 +4,7 @@
         xmlns:vm="clr-namespace:DeskRecall.ViewModels"
         xmlns:ui="clr-namespace:DeskRecall.Views"
         xmlns:m="clr-namespace:DeskRecall.Core.Models;assembly=DeskRecall.Core"
-        Title="DeskRecall"
+        Title="Desk Control" Icon="/Assets/DeskControl.ico"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Focusable="False"
         Width="316" Height="560" Topmost="True"
@@ -35,7 +35,7 @@
                              Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" MaxLength="80"
                              IsVisibleChanged="TabRenameBox_IsVisibleChanged" KeyDown="TabRenameBox_KeyDown" LostKeyboardFocus="TabRenameBox_LostKeyboardFocus" />
                     <TextBlock x:Name="AliasGlyph" Grid.Column="3" Text="&#xE70F;" Style="{StaticResource IconText}" FontSize="9" Margin="5,0,0,0"
-                               Foreground="{StaticResource TextFaintBrush}" Visibility="Collapsed" ToolTip="Eigener Name (nur in DeskRecall)" />
+                               Foreground="{StaticResource TextFaintBrush}" Visibility="Collapsed" ToolTip="Eigener Name (nur in Desk Control)" />
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -139,7 +139,7 @@
                                    Foreground="{StaticResource TextFaintBrush}" VerticalAlignment="Center"
                                    Visibility="{Binding CanExpand, Converter={StaticResource BoolToVis}}"
                                    ToolTip="{Binding BadgeToolTip}" />
-                        <TextBlock x:Name="WinGlyph" Grid.Column="4" Text="&#xE768;" Style="{StaticResource IconText}" FontSize="12" Foreground="{StaticResource TextFaintBrush}" ToolTip="Klicken zum Starten" Visibility="Collapsed" />
+                        <TextBlock x:Name="WinGlyph" Grid.Column="4" Text="&#xE823;" Style="{StaticResource IconText}" FontSize="12" Foreground="{StaticResource TextFaintBrush}" ToolTip="Wartet auf ein geöffnetes Fenster" Visibility="Collapsed" />
                         <Button x:Name="CloseAppButton" Grid.Column="5" Style="{StaticResource IconButton}" Width="22" Height="22" FontSize="11" Margin="2,0,0,0"
                                 Content="&#xE711;" ToolTip="Beenden"
                                 Command="{Binding DataContext.CloseAppCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -210,7 +210,7 @@
                     </Grid>
                     <StackPanel Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
                         <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppRowTemplate}" />
-                        <TextBlock Text="Keine Fenster – Programm hinzufügen oder hierher ziehen" FontSize="11.5" Foreground="{StaticResource TextFaintBrush}" Margin="6,2,0,0"
+                        <TextBlock Text="Keine Fenster · Programm zuordnen oder hierher ziehen" FontSize="11.5" Foreground="{StaticResource TextFaintBrush}" Margin="6,2,0,0"
                                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
                         <Grid Margin="0,2,0,0">
                             <Grid.ColumnDefinitions>
@@ -305,7 +305,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Image Source="{StaticResource LogoImage}" Width="20" Height="20" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="DeskRecall" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="Desk Control" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <Button Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Einstellungen" Click="Settings_Click" />
                         <ToggleButton Style="{StaticResource IconToggleButton}" Content="&#xE718;" ToolTip="Immer im Vordergrund" IsChecked="{Binding IsPinned, Mode=OneWay}" Command="{Binding TogglePinCommand}" />
@@ -338,13 +338,7 @@
                             <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,0,0,7" />
                             <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource DimText}" FontSize="11.5" LineHeight="17" />
                             <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                <Button Style="{StaticResource LinkButton}" Command="{Binding RestoreCommand}" Padding="0,1" ToolTip="Ausgewähltes Profil bzw. letzte Sitzung wiederherstellen">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE768;" Style="{StaticResource IconText}" FontSize="11" Margin="0,0,6,0" />
-                                        <TextBlock Text="Wiederherstellen" FontSize="11.5" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource LinkButton}" Command="{Binding SaveCommand}" Margin="16,0,0,0" Padding="0,1" ToolTip="Aktuellen Zustand jetzt sichern">
+                                <Button Style="{StaticResource LinkButton}" Command="{Binding SaveCommand}" Padding="0,1" ToolTip="Aktuellen Zustand jetzt sichern">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE74E;" Style="{StaticResource IconText}" FontSize="11" Margin="0,0,6,0" />
                                         <TextBlock Text="Jetzt sichern" FontSize="11.5" />
@@ -425,22 +419,19 @@
                                 Command="{Binding ToggleHistoryCommand}" ToolTip="Sitzungsverlauf" />
                     </Grid>
                     <Button Style="{StaticResource PrimaryButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
-                            Command="{Binding SnapshotCommand}"
-                            ToolTip="Speichert, was gerade geöffnet ist, als Profil. Genau dieses Profil wird beim Systemstart geladen.">
+                            Command="{Binding RestoreCommand}" ToolTip="Offene Fenster nach Profil und Programmregeln verteilen">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8CB;" Style="{StaticResource IconText}" FontSize="13" Margin="0,0,8,0" />
+                            <TextBlock Text="Fenster verteilen" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
+                            Command="{Binding SnapshotCommand}" ToolTip="Aktuelle Desktop-Zuordnungen als Profil speichern">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE7C1;" Style="{StaticResource IconText}" FontSize="13" Margin="0,0,8,0" />
                             <TextBlock Text="Profil speichern" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource DangerButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
-                            Command="{Binding ShutdownCommand}"
-                            ToolTip="Sitzung sichern, Programme zum Speichern auffordern und Windows herunterfahren">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE7E8;" Style="{StaticResource IconText}" FontSize="13" Margin="0,0,8,0" />
-                            <TextBlock Text="Herunterfahren" />
-                        </StackPanel>
-                    </Button>
-                    <TextBlock Text="{Binding StartupHint}" Style="{StaticResource DimText}" FontSize="11" Margin="2,6,2,0" TextWrapping="Wrap" />
                     <Grid>
                         <Popup x:Name="HistoryPopup" Grid.ColumnSpan="2" PlacementTarget="{Binding ElementName=HistoryButton}" Placement="Top" VerticalOffset="-8"
                                HorizontalOffset="-238" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade"
@@ -471,7 +462,7 @@
                                                                     <TextBlock Text="{Binding When}" FontSize="12.5" />
                                                                     <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{StaticResource TextDimBrush}" />
                                                                 </StackPanel>
-                                                                <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE777;" ToolTip="Diese Sicherung wiederherstellen"
+                                                                <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE777;" ToolTip="Fenster nach dieser Sicherung verteilen"
                                                                         Command="{Binding DataContext.RestoreHistoryCommand, ElementName=HistoryButton}" CommandParameter="{Binding}" />
                                                             </Grid>
                                                         </Border>
@@ -497,7 +488,7 @@
         <Border x:Name="StripPanel" Visibility="Collapsed" Width="44" CornerRadius="12" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
                 Background="#D91E1B26" Padding="0,10" VerticalAlignment="Center" MouseEnter="Panel_MouseEnter" MouseLeave="Panel_MouseLeave">
             <StackPanel HorizontalAlignment="Center">
-                <Image Source="{StaticResource LogoImage}" Width="20" Height="20" Margin="0,0,0,8" Cursor="Hand" MouseLeftButtonUp="Expand_Click" ToolTip="DeskRecall öffnen" />
+                <Image Source="{StaticResource LogoImage}" Width="20" Height="20" Margin="0,0,0,8" Cursor="Hand" MouseLeftButtonUp="Expand_Click" ToolTip="Desk Control öffnen" />
                 <Ellipse x:Name="StripDot" Width="7" Height="7" Fill="{StaticResource GreenBrush}" Margin="0,0,0,8" HorizontalAlignment="Center" ToolTip="{Binding StatusText}" />
                 <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
                 <Button Style="{StaticResource IconButton}" Content="&#xE710;" Margin="0,6,0,0" Command="{Binding AddDesktopCommand}" ToolTip="Neuer Desktop" />

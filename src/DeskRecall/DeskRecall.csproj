@@ -5,10 +5,10 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>DeskRecall</AssemblyName>
     <RootNamespace>DeskRecall</RootNamespace>
-    <ApplicationIcon>Assets\DeskRecall.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\DeskControl.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Product>DeskRecall</Product>
-    <Description>DeskRecall – Desktop- und Sitzungsmanager für Windows 11</Description>
+    <Product>Desk Control</Product>
+    <Description>Desk Control – Manager für virtuelle Desktops unter Windows 11</Description>
     <NoWarn>$(NoWarn);CA1416;SYSLIB1054;CA1069</NoWarn>
     <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
@@ -22,7 +22,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Assets\DeskRecall.ico" />
+    <Resource Include="Assets\DeskControl.ico" />
     <Resource Include="Assets\logo64.png" />
   </ItemGroup>
   <ItemGroup>

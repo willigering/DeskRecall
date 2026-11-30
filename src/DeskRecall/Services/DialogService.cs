@@ -13,7 +13,7 @@ public interface IDialogService
     string? SaveFile(string title, string filter, string defaultName);
 }
 
-/// <summary>Dialoge im DeskRecall-Design. Immer auf dem UI-Thread ausgeführt.</summary>
+/// <summary>Dialoge im Desk-Control-Design. Immer auf dem UI-Thread ausgeführt.</summary>
 public sealed class DialogService : IDialogService, IElevationConsent, IBrowserSignInPrompt
 {
     private static T OnUi<T>(Func<T> f) => Application.Current.Dispatcher.CheckAccess() ? f() : Application.Current.Dispatcher.Invoke(f);

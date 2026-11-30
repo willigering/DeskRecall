@@ -3,7 +3,7 @@ using System.Windows.Input;
 
 namespace DeskRecall.Views;
 
-/// <summary>Bestätigungs- und Eingabedialog im DeskRecall-Design.</summary>
+/// <summary>Bestätigungs- und Eingabedialog im Desk-Control-Design.</summary>
 public partial class MessageDialog : Window
 {
     private MessageDialog()

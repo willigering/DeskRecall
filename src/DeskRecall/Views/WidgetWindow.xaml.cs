@@ -518,7 +518,7 @@ public partial class WidgetWindow : Window
         menu.Items.Add(Item("Umbenennen", "\uE70F", () => _vm.BeginRenameCommand.Execute(card), _vm.CanManageDesktops));
         menu.Items.Add(Item(card.IsExpanded ? "Einklappen" : "Ausklappen", card.IsExpanded ? "\uE70E" : "\uE70D", () => _vm.ToggleCardCommand.Execute(card)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Programm hinzufügen …", "\uE710", () => _vm.AddAppCommand.Execute(card)));
+        menu.Items.Add(Item("Programm zuordnen …", "\uE710", () => _vm.AddAppCommand.Execute(card)));
         menu.Items.Add(Item("Fensteranordnung wiederherstellen", "\uE8A5", () => _vm.RestoreArrangementCommand.Execute(card), card.HasArrangement));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Neuer Desktop", "\uE710", () => _vm.AddDesktopCommand.Execute(null), _vm.CanManageDesktops));
@@ -559,7 +559,7 @@ public partial class WidgetWindow : Window
         menu.Items.Add(Item("Minimieren", "\uE921", () => _vm.MinimizeAppCommand.Execute(row)));
         menu.Items.Add(new Separator());
         if (row.IsPinnedEntry)
-            menu.Items.Add(Item("Von diesem Desktop entfernen", "\uE738", () => _vm.RemovePinnedAppCommand.Execute(row)));
+            menu.Items.Add(Item("Desktop-Zuordnung entfernen", "\uE738", () => _vm.RemovePinnedAppCommand.Execute(row)));
         if (row.IsRunning)
             menu.Items.Add(Item("Beenden", "\uE711", () => _vm.CloseAppCommand.Execute(row)));
         HookMenu(menu);

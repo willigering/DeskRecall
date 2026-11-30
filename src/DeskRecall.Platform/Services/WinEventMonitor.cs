@@ -23,6 +23,7 @@ public sealed class WinEventMonitor : IDisposable
     public event Action<IntPtr>? ForegroundChanged;
     /// <summary>Ein neues Top-Level-Fenster wurde sichtbar (für Live-Regeln).</summary>
     public event Action<IntPtr>? WindowShown;
+    public event Action<IntPtr>? WindowDestroyed;
 
     public WinEventMonitor()
     {
@@ -51,6 +52,7 @@ public sealed class WinEventMonitor : IDisposable
                 // Nur Top-Level-Fenster interessieren
                 if ((Style(hwnd) & WS_CHILD) != 0 && ev != EVENT_OBJECT_DESTROY) return;
                 if (ev == EVENT_OBJECT_SHOW) WindowShown?.Invoke(hwnd);
+                if (ev == EVENT_OBJECT_DESTROY) WindowDestroyed?.Invoke(hwnd);
             }
             WindowChanged?.Invoke(hwnd, ev);
         }

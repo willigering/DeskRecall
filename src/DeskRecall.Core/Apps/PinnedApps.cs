@@ -4,8 +4,7 @@ using DeskRecall.Core.Rules;
 namespace DeskRecall.Core.Apps;
 
 /// <summary>
-/// Angepinntes Programm auf einem virtuellen Desktop: wird beim Wiederherstellen dort gestartet
-/// und bei einem späteren Start dorthin verschoben (Live-Regel).
+/// Feste Desktop-Zuordnung für ein Programm; gilt auch für neu geöffnete Fenster.
 /// </summary>
 public static class PinnedApps
 {

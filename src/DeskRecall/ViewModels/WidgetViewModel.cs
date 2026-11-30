@@ -9,6 +9,7 @@ using DeskRecall.Core.Logging;
 using DeskRecall.Core.Models;
 using DeskRecall.Core.Profiles;
 using DeskRecall.Core.Restore;
+using DeskRecall.Core.Desktops;
 using DeskRecall.Core.Rules;
 using DeskRecall.Core.Settings;
 using DeskRecall.Core.Session;
@@ -65,7 +66,7 @@ public sealed class AppRowViewModel : ObservableObject
     public string BadgeToolTip => WindowCount > 1 ? $"{WindowCount} Fenster – auf- oder zuklappen" : $"{TabCount} Tabs – auf- oder zuklappen";
     public bool IsMinimized => IsRunning && Windows.All(w => w.State == WindowShowState.Minimized);
     public string ToolTipText =>
-        IsPinnedEntry && !IsRunning ? $"{AppName}\nAngepinnt – klicken zum Starten auf diesem Desktop"
+        IsPinnedEntry && !IsRunning ? $"{AppName}\nDiesem Desktop zugeordnet · wartet auf ein geöffnetes Fenster"
         : Windows.Count <= 1 ? $"{AppName}\n{Title}"
         : $"{AppName} – {Windows.Count} Fenster\n" + string.Join("\n", Windows.Take(8).Select(w => "• " + w.DisplayTitle));
 
@@ -176,7 +177,6 @@ public sealed class WidgetViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly IconService _icons;
     private readonly ILogService _log;
-    private readonly IProcessManager _processes;
     private readonly IInstalledAppSource _apps;
     private readonly HashSet<string> _expandedAppRows = new();
     private readonly HashSet<long> _expandedWindowTabs = new();
@@ -191,20 +191,27 @@ public sealed class WidgetViewModel : ObservableObject
 
     public WidgetViewModel(AppController controller, DesktopManager desktops, ISettingsService settings, ISessionStore store,
         IProfileManager profiles, IDialogService dialogs, IconService icons, ILogService log,
-        IProcessManager processes, IInstalledAppSource apps, UpdateController updates, TabService tabs, TabAliasStore aliases)
+        IInstalledAppSource apps, UpdateController updates, TabService tabs, TabAliasStore aliases)
     {
         _tabs = tabs; _aliases = aliases;
         _tabs.Changed += QueueTabRefresh;
         _aliases.Changed += QueueTabRefresh;
         _controller = controller; _desktops = desktops; _settings = settings; _store = store; _profiles = profiles;
         _dialogs = dialogs; _icons = icons; _log = log;
-        _processes = processes; _apps = apps; Updates = updates;
+        _apps = apps; Updates = updates;
 
         _controller.LiveStateChanged += Rebuild;
         _controller.StatusChanged += () => { OnPropertyChanged(nameof(StatusTime)); OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(IsRestoring)); OnPropertyChanged(nameof(StatusOk)); OnPropertyChanged(nameof(StatusDetail)); };
         _store.HistoryChanged += () => Application.Current.Dispatcher.BeginInvoke(LoadHistory);
         _profiles.Changed += () => Application.Current.Dispatcher.BeginInvoke(LoadProfiles);
-        _settings.Changed += _ => Application.Current.Dispatcher.BeginInvoke(() => { OnPropertyChanged(nameof(IsPinned)); OnPropertyChanged(nameof(StartupHint)); Rebuild(); });
+        _settings.Changed += _ => Application.Current.Dispatcher.BeginInvoke(() => { OnPropertyChanged(nameof(IsPinned));
+            var active = _settings.Current.ActiveProfile;
+            if (Profiles.Contains(active) && _selectedProfile != active)
+            {
+                _selectedProfile = active;
+                OnPropertyChanged(nameof(SelectedProfile));
+            }
+            Rebuild(); });
 
         _selectedProfile = _settings.Current.ActiveProfile;
         LoadProfiles();
@@ -222,7 +229,7 @@ public sealed class WidgetViewModel : ObservableObject
         BeginRenameCommand = new RelayCommand(p => { if (p is DesktopCardViewModel c && _desktops.CanManage) { c.EditName = c.Name.Length > 0 ? c.Name : c.DisplayName; c.IsEditing = true; } });
         CommitRenameCommand = new AsyncRelayCommand(async p => { if (p is DesktopCardViewModel c) await CommitRenameAsync(c); });
         CancelRenameCommand = new RelayCommand(p => { if (p is DesktopCardViewModel c) c.IsEditing = false; });
-        ActivateAppCommand = new AsyncRelayCommand(ActivateOrLaunchAsync);
+        ActivateAppCommand = new AsyncRelayCommand(ActivateAppAsync);
         ActivateWindowCommand = new AsyncRelayCommand(async p =>
         {
             if (p is WindowItemViewModel w) await ActivateWindowQuietAsync(w.Handle, w.DesktopId);
@@ -237,7 +244,6 @@ public sealed class WidgetViewModel : ObservableObject
         MinimizeAppCommand = new AsyncRelayCommand(async p => { if (p is AppRowViewModel a) foreach (var w in a.Windows) await _desktops.MinimizeAsync(w.Handle); });
         CloseAppCommand = new AsyncRelayCommand(CloseAppAsync);
         SnapshotCommand = new AsyncRelayCommand(() => _controller.TakeSnapshotAsync(), () => !_controller.IsRestoring);
-        ShutdownCommand = new AsyncRelayCommand(() => _controller.ShutdownComputerAsync(), () => !_controller.IsRestoring && !_controller.IsShuttingDown);
         PinAppCommand = new AsyncRelayCommand(async p => { if (p is AppRowViewModel a) { foreach (var w in a.Windows) await _desktops.PinWindowAsync(w.Handle, true); await _controller.RefreshAsync(); } }, _ => _desktops.CanManage);
         RestoreCommand = new AsyncRelayCommand(RestoreAsync, () => !_controller.IsRestoring);
         SaveCommand = new AsyncRelayCommand(SaveAsync);
@@ -263,9 +269,10 @@ public sealed class WidgetViewModel : ObservableObject
     public bool IsPinned => _settings.Current.Widget.AlwaysOnTop;
     public bool IsRestoring => _controller.IsRestoring;
 
-    public bool StatusOk => !_controller.LastSaveFailed;
+    public bool StatusOk => !_controller.LastSaveFailed && _controller.LastReport?.Items.Any(i => i.Status == DistributionStatus.Failed) != true;
     public string StatusText => _controller.RestoreStatus ?? (_controller.LastSaveFailed ? "Sicherung fehlgeschlagen"
-        : _settings.Current.Backup.Mode == SaveMode.ManualOnly ? "Manuelle Sicherung" : "Automatische Sicherung");
+        : _controller.LastReport is { Preview: false } report ? report.Summary
+        : "Desktop-Manager bereit");
     public string StatusTime
     {
         get
@@ -288,7 +295,8 @@ public sealed class WidgetViewModel : ObservableObject
                 _ => "nur manuell",
             };
             var last = History.FirstOrDefault();
-            return $"Sicherung: {mode}\nLetzte Sicherung: {(last is null ? "noch keine" : HistoryRetention.FormatRelative(last.Entry.CreatedAt, DateTimeOffset.Now))}"
+            var distribution = _controller.LastReport is { Preview: false } report ? $"Letzte Verteilung: {report.Summary}\n" : "";
+            return distribution + $"Sicherung: {mode}\nLetzte Sicherung: {(last is null ? "noch keine" : HistoryRetention.FormatRelative(last.Entry.CreatedAt, DateTimeOffset.Now))}"
                  + (last is null ? "" : $"\n{last.Summary}")
                  + $"\nVerlauf: {History.Count} von {s.HistoryCount} Einträgen\nDesktops: {_desktops.Backend}";
         }
@@ -335,17 +343,6 @@ public sealed class WidgetViewModel : ObservableObject
     public AsyncRelayCommand MinimizeAppCommand { get; }
     public AsyncRelayCommand CloseAppCommand { get; }
     public AsyncRelayCommand SnapshotCommand { get; }
-    public AsyncRelayCommand ShutdownCommand { get; }
-    public string StartupHint
-    {
-        get
-        {
-            var name = _settings.Current.Restore.StartupProfile;
-            return string.IsNullOrWhiteSpace(name)
-                ? "Beim Systemstart wird die letzte Sitzung geladen."
-                : $"Beim Systemstart wird „{name}“ geladen.";
-        }
-    }
     public AsyncRelayCommand PinAppCommand { get; }
     public AsyncRelayCommand RestoreCommand { get; }
     public AsyncRelayCommand SaveCommand { get; }
@@ -452,7 +449,7 @@ public sealed class WidgetViewModel : ObservableObject
                     DesktopId = card.Id,
                     IsPinnedEntry = true,
                     PinRuleId = rule.Id,
-                    Title = "Angepinnt",
+                    Title = "Zugeordnet",
                 };
                 pin.Icon = _icons.ForPath(rule.IconPath ?? rule.ExecutablePath, rule.AppUserModelId);
                 pin.Windows = new List<WindowRecord>();
@@ -465,7 +462,7 @@ public sealed class WidgetViewModel : ObservableObject
                 pin.PinRuleId = rule.Id;
                 pin.Windows = new List<WindowRecord>();
                 pin.WindowCount = 0;
-                pin.Title = "Angepinnt";
+                pin.Title = "Zugeordnet";
                 pin.SyncWindowItems();
             }
             result.Add(pin);
@@ -492,11 +489,11 @@ public sealed class WidgetViewModel : ObservableObject
         r.NotifyName();
     }
 
-    /// <summary>Rechtsklick → „Umbenennen“: eigener Name für die App (nur in DeskRecall). Leer setzt den Namen zurück.</summary>
+    /// <summary>Rechtsklick → „Umbenennen“: eigener Name für die App (nur in Desk Control). Leer setzt den Namen zurück.</summary>
     public void RenameApp(AppRowViewModel a)
     {
         var raw = _dialogs.Prompt("App umbenennen",
-            $"Neuer Name für „{a.DefaultName ?? a.AppName}“ – gilt nur in DeskRecall. Leer lassen setzt den Namen zurück.",
+            $"Neuer Name für „{a.DefaultName ?? a.AppName}“ – gilt nur in Desk Control. Leer lassen setzt den Namen zurück.",
             a.AppName, "Speichern");
         if (raw is null) return;
         var name = raw.Trim();
@@ -514,7 +511,7 @@ public sealed class WidgetViewModel : ObservableObject
     /// <summary>Rechtsklick → „Umbenennen“ bei einem Tab: Eingabefenster (zuverlässiger als das Textfeld in der Liste).</summary>
     public void RenameTab(TabRowViewModel tab)
     {
-        var raw = _dialogs.Prompt("Tab umbenennen", "Neuer Name für diesen Tab – gilt nur in DeskRecall. Leer lassen setzt den Namen zurück.", tab.DisplayTitle, "Speichern");
+        var raw = _dialogs.Prompt("Tab umbenennen", "Neuer Name für diesen Tab – gilt nur in Desk Control. Leer lassen setzt den Namen zurück.", tab.DisplayTitle, "Speichern");
         if (raw is null) return;
         _aliases.Set(tab.ProcessName, tab.Tab.Title, raw);
         tab.SetAlias(_aliases.Find(tab.ProcessName, tab.Tab.Title));
@@ -603,43 +600,7 @@ public sealed class WidgetViewModel : ObservableObject
         if (card is null) return;
         var owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current.MainWindow;
         var picked = DeskRecall.Views.AppPickerWindow.Pick(owner, _apps, _dialogs, _icons, card.DisplayName);
-        if (picked is not { } p) return;
-        PinEntry(p.Entry, card);
-        if (p.Launch) _ = LaunchPickedAsync(p.Entry, card);
-    }
-
-    /// <summary>„Hinzufügen und starten“: auf den Desktop der Karte wechseln und das Programm dort starten.</summary>
-    private Task LaunchPickedAsync(InstalledAppEntry entry, DesktopCardViewModel card)
-    {
-        var uwp = entry.IsUwp && !string.IsNullOrWhiteSpace(entry.AppUserModelId);
-        var req = new LaunchRequest(
-            uwp ? "explorer.exe" : (entry.TargetPath ?? entry.ShortcutPath ?? entry.Name),
-            uwp ? CommandLine.Quote("shell:AppsFolder\\" + entry.AppUserModelId) : entry.Arguments,
-            uwp ? null : (entry.WorkingDirectory ?? (entry.TargetPath is null ? null : WinPath.GetDirectoryName(entry.TargetPath))),
-            entry.AppUserModelId,
-            false,
-            false,
-            entry.Name);
-        return LaunchOnDesktopAsync(card.Id, req);
-    }
-
-    private async Task LaunchOnDesktopAsync(Guid desktopId, LaunchRequest req)
-    {
-        try
-        {
-            using (_controller.QuietUi(TimeSpan.FromMilliseconds(400)))
-            {
-                if (_desktops.CanManage && desktopId != Guid.Empty) { MarkActive(desktopId); await _desktops.SwitchAsync(desktopId, Stopwatch.GetTimestamp()); }
-                var result = _processes.Launch(req);
-                if (result.Status is LaunchStatus.NotFound or LaunchStatus.Failed)
-                    _dialogs.Info("Start fehlgeschlagen", result.Message ?? "Das Programm konnte nicht gestartet werden.");
-            }
-        }
-        catch (Exception ex)
-        {
-            _log.Warn("Apps", "Programm konnte nicht gestartet werden", ex);
-            _dialogs.Info("Start fehlgeschlagen", ex.Message);
-        }
+        if (picked is not null) PinEntry(picked, card);
     }
 
     public InstalledAppEntry? ResolveDropped(string path) => _apps.ResolveShortcut(path) ?? InstalledAppCatalog.FromDroppedPath(path);
@@ -770,25 +731,11 @@ public sealed class WidgetViewModel : ObservableObject
         Rebuild();
     }
 
-    private async Task ActivateOrLaunchAsync(object? p)
+    private async Task ActivateAppAsync(object? p)
     {
-        if (p is not AppRowViewModel a) return;
-        if (a.IsRunning)
-        {
-            var handle = AppRowInput.MostRecent(a.Windows)?.Handle ?? a.PrimaryHandle;
-            await ActivateWindowQuietAsync(handle, a.DesktopId);
-            return;
-        }
-        if (!a.IsPinnedEntry) return;
-        var packaged = a.AppUserModelId is not null && (string.IsNullOrEmpty(a.ExecutablePath) || AppIdentity.IsPackagedPath(a.ExecutablePath));
-        await LaunchOnDesktopAsync(a.DesktopId, new LaunchRequest(
-            !packaged ? (a.ExecutablePath ?? a.DefaultName ?? a.AppName) : "explorer.exe",
-            !packaged ? null : CommandLine.Quote("shell:AppsFolder\\" + a.AppUserModelId),
-            a.ExecutablePath is null ? null : WinPath.GetDirectoryName(a.ExecutablePath),
-            a.AppUserModelId,
-            false,
-            false,
-            a.DefaultName ?? a.AppName));
+        if (p is not AppRowViewModel { IsRunning: true } app) return;
+        var handle = AppRowInput.MostRecent(app.Windows)?.Handle ?? app.PrimaryHandle;
+        await ActivateWindowQuietAsync(handle, app.DesktopId);
     }
 
     private void RememberCollapsed() =>
@@ -804,23 +751,13 @@ public sealed class WidgetViewModel : ObservableObject
         // Umbenennen per Doppelklick auf den Kartenkopf oder über das Kontextmenü.
     }
 
-    /// <summary>Legt direkt hinter dem aktiven Desktop eine Kopie an (Name und Explorer-Ordner). Programme selbst lassen sich nicht klonen.</summary>
+    /// <summary>Legt direkt hinter dem gewählten Desktop einen leeren Desktop mit abgeleitetem Namen an.</summary>
     private async Task DuplicateDesktopAsync(DesktopCardViewModel? src)
     {
         if (src is null) return;
         var d = await _desktops.CreateAsync(src.DisplayName + " (Kopie)");
         if (d is null) return;
         await _desktops.MoveDesktopAsync(d.Id, src.Index + 1);
-        var folders = src.Apps.SelectMany(a => a.Windows).Where(w => !string.IsNullOrEmpty(w.ExplorerFolderPath)).Select(w => w.ExplorerFolderPath!).Distinct().ToList();
-        if (folders.Count > 0)
-        {
-            await _desktops.SwitchAsync(d.Id);
-            foreach (var f in folders)
-            {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", CommandLine.Quote(f.StartsWith("::") ? "shell:" + f : f)) { UseShellExecute = false }); }
-                catch (Exception ex) { _log.Warn("Desktops", "Ordner konnte nicht geöffnet werden", ex); }
-            }
-        }
         await _controller.RefreshAsync();
     }
 
@@ -915,14 +852,7 @@ public sealed class WidgetViewModel : ObservableObject
         catch (Exception ex) { _log.Debug("Apps", $"{name}: Hintergrundprozess nicht beendet: {ex.Message}"); }
     }
 
-    private async Task RestoreAsync()
-    {
-        var name = SelectedProfile;
-        if (name != SessionProfile.DefaultName && !_dialogs.Confirm("Profil laden",
-                $"Profil „{name}“ wiederherstellen?\n\nFehlende Programme werden gestartet und alle Fenster auf ihre Desktops verteilt. Es wird nichts geschlossen, ohne dass Sie gefragt werden.",
-                "Wiederherstellen", "Abbrechen")) return;
-        await _controller.RestoreProfileAsync(name);
-    }
+    private Task RestoreAsync() => _controller.RestoreProfileAsync(SelectedProfile);
 
     private async Task SaveAsync()
     {

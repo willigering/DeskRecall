@@ -1,10 +1,10 @@
 <Window x:Class="DeskRecall.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="DeskRecall – Einstellungen" Width="1000" Height="700" MinWidth="820" MinHeight="520"
+        Title="Desk Control – Einstellungen" Width="1000" Height="700" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterScreen" Background="{StaticResource PanelBrush}"
         FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource TextBrush}"
-        Icon="/Assets/DeskRecall.ico" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        Icon="/Assets/DeskControl.ico" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="240" />
@@ -16,7 +16,7 @@
             <DockPanel Margin="12,16,12,12">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,18">
                     <Image Source="{StaticResource LogoImage}" Width="22" Height="22" />
-                    <TextBlock Text="DeskRecall" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="Desk Control" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Bottom" Text="Lokal · ohne Telemetrie · ohne Adminrechte" Style="{StaticResource DimText}" FontSize="11" Foreground="{StaticResource TextFaintBrush}" Margin="8,8,0,0" />
                 <ListBox Style="{StaticResource NavListBox}" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}">
@@ -38,28 +38,12 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedPage.Key, Converter={StaticResource KeyVis}, ConverterParameter=general}">
                     <StackPanel Margin="28,22,28,28" MaxWidth="760" HorizontalAlignment="Left" Width="680">
                         <TextBlock Text="Allgemein" Style="{StaticResource HeaderText}" />
-                        <TextBlock Text="Start, Hintergrundbetrieb und Verhalten des Widgets." Style="{StaticResource DimText}" Margin="0,4,0,8" />
-                        <Border Style="{StaticResource SettingsCard}">
-                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding StartWithWindows}">
-                                <StackPanel>
-                                    <TextBlock Text="Mit Windows starten" />
-                                    <TextBlock Text="DeskRecall startet nach der Anmeldung automatisch (ohne Administratorrechte)." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </CheckBox>
-                        </Border>
+                        <TextBlock Text="Hintergrundbetrieb und Verhalten des Widgets." Style="{StaticResource DimText}" Margin="0,4,0,8" />
                         <Border Style="{StaticResource SettingsCard}">
                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding RunInBackground}">
                                 <StackPanel>
                                     <TextBlock Text="Im Hintergrund ausführen" />
-                                    <TextBlock Text="Beim Schließen des Widgets läuft DeskRecall im Infobereich weiter." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </CheckBox>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding AutoRestoreOnStartup}">
-                                <StackPanel>
-                                    <TextBlock Text="Automatisch wiederherstellen" />
-                                    <TextBlock Text="Nach dem Windows-Start die letzte Sitzung wiederherstellen." Style="{StaticResource DimText}" Margin="0,2,0,0" />
+                                    <TextBlock Text="Beim Schließen des Widgets läuft Desk Control im Infobereich weiter." Style="{StaticResource DimText}" Margin="0,2,0,0" />
                                 </StackPanel>
                             </CheckBox>
                         </Border>
@@ -76,7 +60,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Automatisch nach Updates suchen" />
                                     <TextBlock TextWrapping="Wrap" Style="{StaticResource DimText}" Margin="0,2,0,0"
-                                               Text="Beim Start und etwa alle sechs Stunden wird api.github.com gefragt, ob eine neue Version vorliegt. Dabei wird typischerweise Ihre IP-Adresse an GitHub übermittelt, es werden keine Sitzungsdaten gesendet. Ohne dieses Häkchen bleibt DeskRecall offline. Es wird kein Zugriffstoken verwendet." />
+                                               Text="Beim Start und etwa alle sechs Stunden wird api.github.com gefragt, ob eine neue Version vorliegt. Dabei wird typischerweise Ihre IP-Adresse an GitHub übermittelt, es werden keine Sitzungsdaten gesendet. Ohne dieses Häkchen bleibt Desk Control offline. Es wird kein Zugriffstoken verwendet." />
                                 </StackPanel>
                             </CheckBox>
                         </Border>
@@ -283,104 +267,23 @@
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
-                <!-- ===== Wiederherstellung ===== -->
+                <!-- ===== Fensterverteilung ===== -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedPage.Key, Converter={StaticResource KeyVis}, ConverterParameter=restore}">
                     <StackPanel Margin="28,22,28,28" MaxWidth="760" HorizontalAlignment="Left" Width="680">
-                        <TextBlock Text="Wiederherstellung" Style="{StaticResource HeaderText}" />
-                        <TextBlock Text="Wie DeskRecall Programme startet und Fenster zurück auf ihre Desktops bringt." Style="{StaticResource DimText}" Margin="0,4,0,8" />
-                        <TextBlock Text="{Binding StartupProfileHint}" Style="{StaticResource DimText}" Margin="0,0,0,8" TextWrapping="Wrap" />
+                        <TextBlock Text="Fensterverteilung" Style="{StaticResource HeaderText}" />
+                        <TextBlock Text="Das aktive Profil und die Programmregeln bestimmen den Ziel-Desktop für offene Fenster." Style="{StaticResource DimText}" Margin="0,4,0,8" TextWrapping="Wrap" />
                         <Border Style="{StaticResource SettingsCard}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="220" />
-                                    <ColumnDefinition Width="64" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="Verzögerung nach dem Start" />
-                                    <TextBlock Text="Windows und Autostart-Programme erst zur Ruhe kommen lassen." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Slider Grid.Column="1" Style="{StaticResource LilacSlider}" Minimum="0" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding StartupDelay}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Text="{Binding StartupDelay, StringFormat='{}{0} s'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextDimBrush}" />
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding LaunchMissingApps}">
+                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding AssignNewWindows}">
                                 <StackPanel>
-                                    <TextBlock Text="Fehlende Programme starten" />
-                                    <TextBlock Text="Läuft ein Programm schon mit Fenster, wird es nicht doppelt gestartet. Ohne Fenster wird es einmal geweckt." Style="{StaticResource DimText}" Margin="0,2,0,0" />
+                                    <TextBlock Text="Neue Fenster nach aktivem Profil zuordnen" />
+                                    <TextBlock Text="Gilt für selbst geöffnete Fenster, solange Desk Control läuft und ein benanntes Profil aktiv ist."
+                                               Style="{StaticResource DimText}" TextWrapping="Wrap" MaxWidth="520" />
                                 </StackPanel>
                             </CheckBox>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="220" />
-                                    <ColumnDefinition Width="64" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="Maximale Wartezeit pro Fenster" />
-                                    <TextBlock Text="Langsame Programme (Ladebildschirme) bekommen so viel Zeit." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Slider Grid.Column="1" Style="{StaticResource LilacSlider}" Minimum="10" Maximum="180" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding WindowTimeout}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Text="{Binding WindowTimeout, StringFormat='{}{0} s'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextDimBrush}" />
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="220" />
-                                    <ColumnDefinition Width="64" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="Abstand zwischen Programmstarts" />
-                                    <TextBlock Text="Verteilt die Last beim Start." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Slider Grid.Column="1" Style="{StaticResource LilacSlider}" Minimum="0" Maximum="3000" TickFrequency="100" IsSnapToTickEnabled="True" Value="{Binding LaunchStagger}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Text="{Binding LaunchStagger, StringFormat='{}{0} ms'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextDimBrush}" />
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding RestoreExplorerFolders}">
-                                <StackPanel>
-                                    <TextBlock Text="Explorer-Ordner wiederherstellen" />
-                                </StackPanel>
-                            </CheckBox>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding UseBrowserSessionRestore}">
-                                <StackPanel>
-                                    <TextBlock Text="Browser-Sitzungen über den Browser wiederherstellen" />
-                                    <TextBlock Text="Firefox, Chrome, Edge, Brave, Vivaldi und Opera stellen ihre Tabs selbst wieder her – DeskRecall startet sie nur und platziert die Fenster." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </CheckBox>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ActivateLastDesktop}">
-                                <StackPanel>
-                                    <TextBlock Text="Zuletzt aktiven Desktop aktivieren" />
-                                    <TextBlock Text="Am Ende genau einmal zum zuletzt benutzten Desktop wechseln." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </CheckBox>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="Programme mit Administratorrechten" />
-                                    <TextBlock Text="Ohne Zustimmung wird nie mit erhöhten Rechten gestartet." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <ComboBox Grid.Column="1" Width="220" ItemsSource="{Binding ElevationOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding ElevatedApps}" />
-                            </Grid>
                         </Border>
                         <WrapPanel Margin="0,8,0,0">
-                            <Button Style="{StaticResource PrimaryButton}" Content="Letzte Sitzung jetzt wiederherstellen" Command="{Binding RestoreNowCommand}" Margin="0,0,8,8" />
-                            <Button Style="{StaticResource SecondaryButton}" Content="Probelauf (ohne Änderungen)" Command="{Binding DryRunCommand}" Margin="0,0,8,8" />
+                            <Button Style="{StaticResource PrimaryButton}" Content="Fenster verteilen" Command="{Binding RestoreNowCommand}" Margin="0,0,8,8" />
+                            <Button Style="{StaticResource SecondaryButton}" Content="Vorschau" Command="{Binding DryRunCommand}" Margin="0,0,8,8" />
                         </WrapPanel>
                         <Border Style="{StaticResource SettingsCard}" Visibility="{Binding DryRunResult, Converter={StaticResource NullToVis}}">
                             <TextBlock Text="{Binding DryRunResult}" Style="{StaticResource DimText}" LineHeight="18" />
@@ -391,7 +294,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedPage.Key, Converter={StaticResource KeyVis}, ConverterParameter=rules}">
                     <StackPanel Margin="28,22,28,28" MaxWidth="760" HorizontalAlignment="Left" Width="680">
                         <TextBlock Text="Programmregeln" Style="{StaticResource HeaderText}" />
-                        <TextBlock Text="Feste Regeln haben Vorrang vor der gespeicherten Sitzung. Pro Eigenschaft gilt die oberste passende Regel." Style="{StaticResource DimText}" Margin="0,4,0,8" />
+                        <TextBlock Text="Feste Regeln haben Vorrang vor der gespeicherten Sitzung. Das Ziel der obersten passenden Regel hat Vorrang vor dem Profil." Style="{StaticResource DimText}" Margin="0,4,0,8" />
                         <Grid Margin="0,4,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="300" />
@@ -455,26 +358,16 @@
                                     <TextBox Text="{Binding TitleContains, UpdateSourceTrigger=PropertyChanged}" />
                                     <TextBlock Text="Ziel-Desktop" Style="{StaticResource DimText}" Margin="0,12,0,4" />
                                     <ComboBox ItemsSource="{Binding DataContext.Rules.DesktopOptions, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding TargetDesktop}" />
-                                    <TextBlock Text="Monitor" Style="{StaticResource DimText}" Margin="0,12,0,4" />
-                                    <ComboBox ItemsSource="{Binding DataContext.Rules.MonitorOptions, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding TargetMonitorId}" />
-                                    <TextBlock Text="Startzustand" Style="{StaticResource DimText}" Margin="0,12,0,4" />
-                                    <ComboBox ItemsSource="{Binding DataContext.Rules.StateOptions, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding StartState}" />
                                     <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ApplyLive}" Margin="0,16,0,0">
                                         <StackPanel>
-                                            <TextBlock Text="Live anwenden" />
-                                            <TextBlock Text="Auch auf neu geöffnete Fenster im laufenden Betrieb." Style="{StaticResource DimText}" />
-                                        </StackPanel>
-                                    </CheckBox>
-                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding NeverAutoStart}" Margin="0,12,0,0">
-                                        <StackPanel>
-                                            <TextBlock Text="Nie automatisch starten" />
-                                            <TextBlock Text="Läuft das Programm, wird sein Fenster trotzdem platziert." Style="{StaticResource DimText}" />
+                                            <TextBlock Text="Neue Fenster automatisch zuordnen" />
+                                            <TextBlock Text="Sobald das Programm ein Fenster öffnet und Desk Control läuft." Style="{StaticResource DimText}" />
                                         </StackPanel>
                                     </CheckBox>
                                     <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Exclude}" Margin="0,12,0,0">
                                         <StackPanel>
                                             <TextBlock Text="Vollständig ausschließen" />
-                                            <TextBlock Text="Wird weder gesichert noch wiederhergestellt." Style="{StaticResource DimText}" />
+                                            <TextBlock Text="Fenster wird beim Sichern und Verteilen übersprungen." Style="{StaticResource DimText}" />
                                         </StackPanel>
                                     </CheckBox>
                                 </StackPanel>
@@ -510,7 +403,7 @@
                             </ListBox>
                         </Border>
                         <WrapPanel Margin="0,4,0,0">
-                            <Button Style="{StaticResource PrimaryButton}" Content="Laden" Command="{Binding Profiles.LoadCommand}" Margin="0,0,8,8" />
+                            <Button Style="{StaticResource PrimaryButton}" Content="Fenster verteilen" Command="{Binding Profiles.LoadCommand}" Margin="0,0,8,8" />
                             <Button Style="{StaticResource SecondaryButton}" Content="Neu aus aktuellem Zustand" Command="{Binding Profiles.CreateCommand}" Margin="0,0,8,8" />
                             <Button Style="{StaticResource SecondaryButton}" Content="Aktualisieren" Command="{Binding Profiles.UpdateCommand}" Margin="0,0,8,8" />
                             <Button Style="{StaticResource SecondaryButton}" Content="Als aktiv setzen" Command="{Binding Profiles.SetActiveCommand}" Margin="0,0,8,8" />
@@ -520,7 +413,7 @@
                             <Button Style="{StaticResource SecondaryButton}" Content="Importieren …" Command="{Binding Profiles.ImportCommand}" Margin="0,0,8,8" />
                             <Button Style="{StaticResource DangerButton}" Content="Löschen" Command="{Binding Profiles.DeleteCommand}" Margin="0,0,8,8" />
                         </WrapPanel>
-                        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap" Text="„Standard“ ist immer die automatisch gesicherte letzte Sitzung. Die Taste „Profil speichern“ im Widget speichert den gerade offenen Zustand als Profil und lädt genau dieses Profil beim Systemstart. Beim Laden eines Profils werden fehlende Programme gestartet; geöffnete Programme werden nur nach ausdrücklicher Bestätigung geschlossen." />
+                        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap" Text="„Standard“ verwendet die letzte Sicherung. Über „Profil speichern“ im Widget kannst du die aktuelle Desktop-Anordnung als benanntes Profil behalten. „Fenster verteilen“ verschiebt die derzeit offenen Fenster anhand des gewählten Profils." />
                     </StackPanel>
                 </ScrollViewer>
                 <!-- ===== Erscheinungsbild ===== -->
@@ -598,19 +491,12 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedPage.Key, Converter={StaticResource KeyVis}, ConverterParameter=desktops}">
                     <StackPanel Margin="28,22,28,28" MaxWidth="760" HorizontalAlignment="Left" Width="680">
                         <TextBlock Text="Virtuelle Desktops" Style="{StaticResource HeaderText}" />
-                        <TextBlock Text="DeskRecall nutzt die Desktop-Funktionen von Windows 11 über eine austauschbare Kompatibilitätsschicht." Style="{StaticResource DimText}" Margin="0,4,0,8" />
+                        <TextBlock Text="Desk Control nutzt die Desktop-Funktionen von Windows 11 über eine austauschbare Kompatibilitätsschicht." Style="{StaticResource DimText}" Margin="0,4,0,8" />
                         <Border Style="{StaticResource SettingsCard}">
                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CreateMissingDesktops}">
                                 <StackPanel>
                                     <TextBlock Text="Fehlende Desktops erstellen" />
-                                    <TextBlock Text="Gab es beim Sichern mehr Desktops, werden sie angelegt." Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </CheckBox>
-                        </Border>
-                        <Border Style="{StaticResource SettingsCard}">
-                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding RestoreNamesAndOrder}">
-                                <StackPanel>
-                                    <TextBlock Text="Namen und Reihenfolge wiederherstellen" />
+                                    <TextBlock Text="Legt fehlende Ziel-Desktops beim Verteilen der Fenster an." Style="{StaticResource DimText}" Margin="0,2,0,0" />
                                 </StackPanel>
                             </CheckBox>
                         </Border>
@@ -696,7 +582,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedPage.Key, Converter={StaticResource KeyVis}, ConverterParameter=exclusions}">
                     <StackPanel Margin="28,22,28,28" MaxWidth="760" HorizontalAlignment="Left" Width="680">
                         <TextBlock Text="Ausnahmen" Style="{StaticResource HeaderText}" />
-                        <TextBlock Text="Programme und Fenster, die DeskRecall ignoriert." Style="{StaticResource DimText}" Margin="0,4,0,8" />
+                        <TextBlock Text="Programme und Fenster, die Desk Control ignoriert." Style="{StaticResource DimText}" Margin="0,4,0,8" />
                         <TextBlock Text="Programme" Style="{StaticResource SectionText}" />
                         <TextBlock Text="Prozessnamen ohne .exe – z. B. Passwort-Manager oder Systemprogramme." Style="{StaticResource DimText}" Margin="0,0,0,8" />
                         <Border Style="{StaticResource SettingsCard}" Padding="8">
@@ -776,7 +662,7 @@
                                 <TextBlock Text="Ausführliches Protokoll" />
                             </CheckBox>
                         </Border>
-                        <TextBlock Text="Letzte Wiederherstellung" Style="{StaticResource SectionText}" />
+                        <TextBlock Text="Letzte Fensterverteilung" Style="{StaticResource SectionText}" />
                         <Border Style="{StaticResource SettingsCard}">
                             <TextBlock Text="{Binding Diagnostics.LastRestore}" Style="{StaticResource DimText}" LineHeight="18" />
                         </Border>
@@ -809,7 +695,7 @@
                                 <TextBlock Text="{Binding VersionText}" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding CopyrightText}" Margin="0,4,0,0" />
                                 <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Style="{StaticResource DimText}">
-                                    <Run Text="DeskRecall ist kostenlos und ohne Gewähr. Eine Haftung besteht nur bei Vorsatz und grober Fahrlässigkeit." />
+                                    <Run Text="Desk Control ist kostenlos und ohne Gewähr. Eine Haftung besteht nur bei Vorsatz und grober Fahrlässigkeit." />
                                 </TextBlock>
                                 <TextBlock Margin="0,12,0,0">
                                     <Hyperlink Command="{Binding OpenLicenseCommand}" Foreground="{StaticResource AccentLightBrush}">Lizenz öffnen</Hyperlink>
