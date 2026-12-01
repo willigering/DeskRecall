@@ -324,11 +324,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{StaticResource GreenBrush}" VerticalAlignment="Center">
-                                <Ellipse.Effect>
-                                    <DropShadowEffect Color="#3DD68C" BlurRadius="8" ShadowDepth="0" Opacity="0.7" />
-                                </Ellipse.Effect>
-                            </Ellipse>
+                            <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{StaticResource GreenBrush}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="&#xE753;" Style="{StaticResource IconText}" FontSize="13" Foreground="{StaticResource TextDimBrush}" Margin="9,0,7,0" />
                             <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="3" Text="{Binding StatusTime}" FontSize="12.5" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" Margin="6,0,6,0" />

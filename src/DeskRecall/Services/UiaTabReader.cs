@@ -46,7 +46,7 @@ public sealed class UiaTabReader : ITabReader
                 }
 
                 var found = FindStrip((IntPtr)hwnd);
-                if (found is null) return Array.Empty<BrowserTab>();
+                if (found is null) return null; // keine Tableiste: nicht alle paar Sekunden erneut suchen (Rückzug)
                 _strips[hwnd] = found;
                 return TabsOf(found);
             }

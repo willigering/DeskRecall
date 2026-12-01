@@ -43,7 +43,6 @@ Name: "{group}\Desk Control"; Filename: "{app}\DeskRecall.exe"
 Name: "{group}\Desk Control deinstallieren"; Filename: "{uninstallexe}"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "DeskRecall"; Flags: deletevalue
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/C taskkill /IM DeskRecall.exe /F"; Flags: runhidden; RunOnceId: "StopDeskRecall"

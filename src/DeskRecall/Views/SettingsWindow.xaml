@@ -40,6 +40,14 @@
                         <TextBlock Text="Allgemein" Style="{StaticResource HeaderText}" />
                         <TextBlock Text="Hintergrundbetrieb und Verhalten des Widgets." Style="{StaticResource DimText}" Margin="0,4,0,8" />
                         <Border Style="{StaticResource SettingsCard}">
+                            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding StartWithWindows}">
+                                <StackPanel>
+                                    <TextBlock Text="Mit Windows starten" />
+                                    <TextBlock Text="Desk Control startet nach der Anmeldung automatisch (ohne Administratorrechte)." Style="{StaticResource DimText}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </CheckBox>
+                        </Border>
+                        <Border Style="{StaticResource SettingsCard}">
                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding RunInBackground}">
                                 <StackPanel>
                                     <TextBlock Text="Im Hintergrund ausführen" />

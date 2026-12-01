@@ -26,7 +26,7 @@ Für einzelne Programme lässt sich dieselbe Zuordnung unabhängig vom aktiven P
 - Das portable Archiv enthält die .NET-Laufzeit. Entpacke es und starte `DeskRecall.exe`.
 - Das kleinere ZIP benötigt die [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0).
 - Der EXE- und Datenordnername bleiben mit DeskRecall kompatibel. Desk Control liest bestehende Profile und Einstellungen. Die regulären Daten liegen unter `%LOCALAPPDATA%\DeskRecall`. Mit `portable.flag` liegen sie im Unterordner `Daten` neben der EXE.
-- Ein vorhandener DeskRecall-Autostart-Eintrag wird beim Upgrade per Installer oder beim ersten Start entfernt.
+- Desk Control startet mit Windows (Einstellungen → Allgemein → „Mit Windows starten“). Der Eintrag liegt unter `HKCU\…\Run`, braucht keine Administratorrechte und passt sich bei verschobener EXE automatisch an.
 
 Desk Control benötigt keine Administratorrechte. Wenn die virtuelle Desktop-Schnittstelle nach einem Windows-Update eingeschränkt ist, meldet die App das unter **Einstellungen → Diagnose**. Dort siehst du auch, welche Fenster zuletzt verteilt werden konnten.
 

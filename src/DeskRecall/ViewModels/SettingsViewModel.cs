@@ -33,13 +33,14 @@ public sealed class SettingsViewModel : ObservableObject
 {
     private readonly ISettingsService _settings;
     private readonly DispatcherTimer _commitTimer;
+    private readonly AutostartService _autostart;
     private NavItem _selectedPage;
 
-    public SettingsViewModel(ISettingsService settings, RulesViewModel rules, ProfilesViewModel profiles, IProfileManager profileStore,
+    public SettingsViewModel(ISettingsService settings, AutostartService autostart, RulesViewModel rules, ProfilesViewModel profiles, IProfileManager profileStore,
         HistoryViewModel history, DiagnosticsViewModel diagnostics, AppController controller, IMonitorManager monitors, IVirtualDesktopService vd, ISessionStore store,
         UpdateController updates)
     {
-        _settings = settings; _store = store; _profileStore = profileStore;
+        _settings = settings; _autostart = autostart; _store = store; _profileStore = profileStore;
         Rules = rules; Profiles = profiles; History = history; Diagnostics = diagnostics;
         _controller = controller; _monitors = monitors; _vd = vd;
         Updates = updates;
@@ -164,6 +165,11 @@ public sealed class SettingsViewModel : ObservableObject
 
     // ---------------------------------------------------------------- Allgemein
 
+    public bool StartWithWindows
+    {
+        get => S.General.StartWithWindows;
+        set { S.General.StartWithWindows = value; _autostart.SetEnabled(value); Commit(); }
+    }
     public bool RunInBackground { get => S.General.RunInBackground; set { S.General.RunInBackground = value; Commit(); } }
     public bool AssignNewWindows { get => S.General.AssignNewWindows; set { S.General.AssignNewWindows = value; Commit(); } }
     public bool ShowTrayIcon { get => S.General.ShowTrayIcon; set { S.General.ShowTrayIcon = value; Commit(); } }

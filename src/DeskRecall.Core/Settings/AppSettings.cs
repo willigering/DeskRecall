@@ -36,6 +36,7 @@ public sealed class AppSettings
 
 public sealed class GeneralSettings
 {
+    public bool StartWithWindows { get; set; } = true;
     public bool RunInBackground { get; set; } = true;
     public bool AssignNewWindows { get; set; }
     public bool ShowTrayIcon { get; set; } = true;

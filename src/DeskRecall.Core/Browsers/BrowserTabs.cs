@@ -77,7 +77,7 @@ public sealed class TabReadState
 
 public static class TabReadPolicy
 {
-    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
     public static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(60);
 
     public static bool ShouldRead(TabReadState? state, string windowTitle, DateTimeOffset now)

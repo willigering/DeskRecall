@@ -47,7 +47,7 @@ public partial class App : Application
             return;
         }
 
-        var legacyAutostart = e.Args.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
+        var autostart = e.Args.Contains(AutostartService.AutostartArgument, StringComparer.OrdinalIgnoreCase);
         var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
         var paths = AppDataPaths.Resolve(exeDir, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         paths.EnsureCreated();
@@ -60,13 +60,7 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => log.Error("App", "Schwerer Fehler", ex.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, ex) => { log.Warn("App", "Unbeobachteter Task-Fehler", ex.Exception); ex.SetObserved(); };
         AsyncRelayCommand.ErrorHandler = ex => log.Error("UI", "Aktion fehlgeschlagen", ex);
-        LegacyAutostart.Remove(log);
-        if (legacyAutostart)
-        {
-            Shutdown();
-            return;
-        }
-        log.Info("App", $"Desk Control {AppInfo.Version} (Build {AppInfo.BuildNumber}) gestartet");
+        log.Info("App", $"Desk Control {AppInfo.Version} (Build {AppInfo.BuildNumber}) gestartet{(autostart ? " (Autostart)" : "")}");
 
         try { UiNative.SetProcessShutdownParameters(0x3FF, 0); } catch { } // früh über das Herunterfahren informiert werden
 
@@ -88,6 +82,7 @@ public partial class App : Application
         _controller.StatusChanged += () => _tray.SetToolTip("Desk Control – " + (_controller.RestoreStatus ?? (_controller.LastSavedAt is { } t ? $"gesichert {t.ToLocalTime():HH:mm}" : "bereit")));
         settings.Changed += s => Dispatcher.BeginInvoke(() => ApplyGlobalSettings(s));
         ApplyGlobalSettings(settings.Current);
+        _services.GetRequiredService<AutostartService>().Sync(settings.Current.General.StartWithWindows);
 
         if (settings.Current.Widget.Mode != WidgetDisplayMode.TrayOnly) _widget.ShowWidget();
         _controller.Start();
@@ -120,6 +115,7 @@ public partial class App : Application
     {
         var sc = new ServiceCollection();
         sc.AddSingleton<ILogService>(log);
+        sc.AddSingleton<AutostartService>();
         sc.AddSingleton(paths);
         sc.AddSingleton<ISettingsService>(sp => new SettingsService(paths.SettingsFile, log));
         sc.AddSingleton<CompatibilityService>();

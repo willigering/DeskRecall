@@ -50,7 +50,13 @@ public sealed class WinEventMonitor : IDisposable
             if (ev is EVENT_OBJECT_SHOW or EVENT_OBJECT_HIDE or EVENT_OBJECT_DESTROY)
             {
                 // Nur Top-Level-Fenster interessieren
-                if ((Style(hwnd) & WS_CHILD) != 0 && ev != EVENT_OBJECT_DESTROY) return;
+                if (ev != EVENT_OBJECT_DESTROY)
+                {
+                    if ((Style(hwnd) & WS_CHILD) != 0) return;
+                    // Tooltips, Menüs, Popups und besitzergebundene Fenster tauchen nie in der Liste auf – keine Aktualisierung auslösen
+                    var ex = ExStyle(hwnd);
+                    if ((ex & WS_EX_APPWINDOW) == 0 && ((ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0 || GetWindow(hwnd, GW_OWNER) != IntPtr.Zero)) return;
+                }
                 if (ev == EVENT_OBJECT_SHOW) WindowShown?.Invoke(hwnd);
                 if (ev == EVENT_OBJECT_DESTROY) WindowDestroyed?.Invoke(hwnd);
             }
