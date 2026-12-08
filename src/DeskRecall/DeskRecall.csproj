@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\DeskRecall.Core\DeskRecall.Core.csproj" />
     <ProjectReference Include="..\DeskRecall.Platform\DeskRecall.Platform.csproj" />
+    <ProjectReference Include="..\DeskRecall.Conversion\DeskRecall.Conversion.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />

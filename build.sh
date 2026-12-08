@@ -7,11 +7,11 @@ CONFIG="${CONFIG:-Release}"
 NUM_FILE=build-number.txt
 BUILD=$(cat "$NUM_FILE" 2>/dev/null || echo 0)
 if [[ "${NO_INCREMENT:-0}" != "1" ]]; then BUILD=$((BUILD + 1)); printf '%s' "$BUILD" > "$NUM_FILE"; fi
-echo "Desk Control 2.0.0 – Build $BUILD"
+echo "Desk Control 2.1.0 – Build $BUILD"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
 dotnet build DeskRecall.sln -c "$CONFIG" -p:BuildNumber="$BUILD"
-[[ "${NO_TESTS:-0}" == "1" ]] || dotnet test tests/DeskRecall.Core.Tests -c "$CONFIG" --no-build
+[[ "${NO_TESTS:-0}" == "1" ]] || { dotnet test tests/DeskRecall.Core.Tests -c "$CONFIG" --no-build && dotnet test tests/DeskRecall.Conversion.Tests -c "$CONFIG" --no-build; }
 
 APP=src/DeskRecall/DeskRecall.csproj
 rm -rf publish

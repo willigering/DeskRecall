@@ -1,0 +1,135 @@
+﻿<UserControl x:Class="DeskRecall.Views.ConversionSettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Seite „Umwandeln“: die eingebaute Datei-Umwandlung (früher Convy). PDF ist noch nicht enthalten. -->
+    <StackPanel Margin="28,22,28,28" MaxWidth="760" HorizontalAlignment="Left" Width="680">
+        <TextBlock Text="Umwandeln" Style="{StaticResource HeaderText}" />
+        <TextBlock Text="Datei im Explorer oder auf dem Desktop gedrückt halten, Format wählen, fertig. Video, Audio und Bilder – PDF ist noch nicht dabei." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,4,0,8" />
+        <Border Style="{StaticResource SettingsCard}">
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Enabled}">
+                <StackPanel>
+                    <TextBlock Text="Umwandeln-Menü aktiv" />
+                    <TextBlock Text="Aus = pausiert. Das geht auch über das Desk-Control-Symbol im Infobereich." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </CheckBox>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="Status" />
+                    <TextBlock Text="{Binding HookStatus}" Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Datei wählen …" Command="{Binding TestFileCommand}" MinWidth="150" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <TextBlock Text="Bedienung" Style="{StaticResource SectionText}" />
+        <Border Style="{StaticResource SettingsCard}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="72" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="Haltezeit" />
+                    <TextBlock Text="So lange die linke Maustaste auf einer Datei gehalten wird, bis das Menü erscheint. Kurzer Klick und Ziehen bleiben normal." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+                <Slider Grid.Column="1" Style="{StaticResource LilacSlider}" Minimum="{Binding MinHold}" Maximum="{Binding MaxHold}" TickFrequency="50" IsSnapToTickEnabled="True" Value="{Binding HoldMilliseconds}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="{Binding HoldMilliseconds, StringFormat='{}{0} ms'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextDimBrush}" />
+            </Grid>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ContextMenuEntry}">
+                <StackPanel>
+                    <TextBlock Text="Rechtsklick-Eintrag „Mit Desk Control umwandeln“" />
+                    <TextBlock Text="Für Video, Audio und Bilder im Explorer (Windows 11: unter „Weitere Optionen anzeigen“). Nur für deinen Benutzer, ohne Administratorrechte." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </CheckBox>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowProgressCard}">
+                <StackPanel>
+                    <TextBlock Text="Fortschritt anzeigen" />
+                    <TextBlock Text="Kleine Karte unten rechts mit Fortschritt und „Abbrechen“ bei längeren Umwandlungen." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </CheckBox>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding NotifyWhenDone}">
+                <StackPanel>
+                    <TextBlock Text="Kurzer Ton nach Abschluss" />
+                    <TextBlock Text="Keine Windows-Benachrichtigung, nur ein kurzer Ton." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </CheckBox>
+        </Border>
+        <TextBlock Text="Ausgabe" Style="{StaticResource SectionText}" />
+        <Border Style="{StaticResource SettingsCard}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="Speicherort" />
+                    <TextBlock Text="Das Original bleibt immer erhalten." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+                <ComboBox Grid.Column="1" Width="300" ItemsSource="{Binding OutputOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding OutputMode}" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}" Visibility="{Binding IsFixedFolder, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="Zielordner" />
+                    <TextBlock Text="{Binding OutputFolderText}" Style="{StaticResource DimText}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Ordner wählen …" Command="{Binding ChooseFolderCommand}" MinWidth="150" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="Dateiname" />
+                    <TextBlock Text="{Binding ExampleText}" Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+                <ComboBox Grid.Column="1" Width="300" ItemsSource="{Binding NoteOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding NameNote}" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}" Visibility="{Binding IsCustomNote, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="300" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Eigener Vermerk" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Text="{Binding CustomNote, UpdateSourceTrigger=PropertyChanged}" MaxLength="40" />
+            </Grid>
+        </Border>
+        <TextBlock Text="Audio und Video" Style="{StaticResource SectionText}" />
+        <Border Style="{StaticResource SettingsCard}">
+            <StackPanel>
+                <TextBlock Text="FFmpeg" />
+                <TextBlock Text="{Binding FfmpegStatus}" Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,10" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource PrimaryButton}" Content="FFmpeg herunterladen" Command="{Binding DownloadFfmpegCommand}" MinWidth="180" Margin="0,0,8,0"
+                            Visibility="{Binding FfmpegFound, Converter={StaticResource BoolToVisInv}}" />
+                    <Button Style="{StaticResource SecondaryButton}" Content="ffmpeg.exe wählen …" Command="{Binding ChooseFfmpegCommand}" MinWidth="160" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource SecondaryButton}" Content="Automatisch suchen" Command="{Binding AutoFfmpegCommand}" MinWidth="160"
+                            Visibility="{Binding FfmpegPath, Converter={StaticResource NullToVis}}" />
+                </StackPanel>
+                <TextBlock Text="Bilder brauchen kein FFmpeg. Für Video und Audio lädt Desk Control FFmpeg nur auf Wunsch von github.com/BtbN/FFmpeg-Builds (ca. 150 MB). Ein vorhandenes FFmpeg aus Convy wird automatisch mitbenutzt." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,10,0,0" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

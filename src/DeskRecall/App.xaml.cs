@@ -1,6 +1,7 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using DeskRecall.Conversion.Ui;
 using DeskRecall.Core.Abstractions;
 using DeskRecall.Core.Apps;
 using DeskRecall.Core.Browsers;
@@ -34,13 +35,32 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private TrayService? _tray;
     private AppController? _controller;
+    private ConversionController? _conversion;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Vorschau/Screenshots der Umwandeln-Oberfläche (ohne Hook, ohne Einstellungen zu verändern)
+        var shotIndex = Array.FindIndex(e.Args, a => string.Equals(a, "--umwandeln-screenshots", StringComparison.OrdinalIgnoreCase));
+        if (shotIndex >= 0)
+        {
+            var dir = shotIndex + 1 < e.Args.Length ? e.Args[shotIndex + 1] : Path.Combine(AppContext.BaseDirectory, "screenshots");
+            try { DeskRecall.Conversion.Ui.Preview.ScreenshotRunner.Run(dir); }
+            catch (Exception ex) { try { File.WriteAllText(Path.Combine(dir, "fehler.txt"), ex.ToString()); } catch { } }
+            Shutdown();
+            return;
+        }
+
         _mutex = new Mutex(true, MutexName, out var first);
         if (!first)
         {
+            // Rechtsklick „Mit Desk Control umwandeln“: Pfad an die laufende Instanz weitergeben, kein zweiter Hintergrundprozess
+            if (ShellIntegration.PathFromArgs(e.Args) is { } openPath)
+            {
+                ShellIntegration.SendToRunning(openPath);
+                Shutdown();
+                return;
+            }
             // Läuft bereits → vorhandene Instanz bitten, das Widget zu zeigen
             try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { }
             Shutdown();
@@ -79,13 +99,19 @@ public partial class App : Application
         _tray.MenuRequested += BuildTrayMenu;
         _tray.QueryEndSession += () => _controller.SaveOnShutdown();
         _controller.Notification += (title, text) => _tray.ShowBalloon(title, text);
-        _controller.StatusChanged += () => _tray.SetToolTip("Desk Control – " + (_controller.RestoreStatus ?? (_controller.LastSavedAt is { } t ? $"gesichert {t.ToLocalTime():HH:mm}" : "bereit")));
-        settings.Changed += s => Dispatcher.BeginInvoke(() => ApplyGlobalSettings(s));
+        _controller.StatusChanged += UpdateTrayToolTip;
+        settings.Changed += s => Dispatcher.BeginInvoke(() => { ApplyGlobalSettings(s); _conversion?.ApplySettings(); });
         ApplyGlobalSettings(settings.Current);
         _services.GetRequiredService<AutostartService>().Sync(settings.Current.General.StartWithWindows);
 
         if (settings.Current.Widget.Mode != WidgetDisplayMode.TrayOnly) _widget.ShowWidget();
         _controller.Start();
+
+        // Eingebaute Datei-Umwandlung (früher Convy): gleicher Prozess, gleiches Symbol im Infobereich
+        _conversion = _services.GetRequiredService<ConversionController>();
+        _conversion.StatusChanged += () => Dispatcher.BeginInvoke(UpdateTrayToolTip);
+        try { _conversion.Start(e.Args); }
+        catch (Exception ex) { log.Error("Umwandeln", "Umwandeln konnte nicht gestartet werden", ex); }
 
         var updates = _services.GetRequiredService<UpdateController>();
         updates.PrepareRelaunch = () =>
@@ -101,6 +127,13 @@ public partial class App : Application
 
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) => Dispatcher.BeginInvoke(() => { _widget.ShowWidget(); if (!_widget.IsVisible) _widget.ToggleFromTray(); }), null, -1, false);
+    }
+
+    private void UpdateTrayToolTip()
+    {
+        if (_tray is null || _controller is null) return;
+        if (_conversion?.BusyText is { } busy) { _tray.SetToolTip("Desk Control – " + busy); return; }
+        _tray.SetToolTip("Desk Control – " + (_controller.RestoreStatus ?? (_controller.LastSavedAt is { } t ? $"gesichert {t.ToLocalTime():HH:mm}" : "bereit")));
     }
 
     private void ApplyGlobalSettings(AppSettings s)
@@ -145,6 +178,9 @@ public partial class App : Application
         sc.AddSingleton<ITabReader, UiaTabReader>();
         sc.AddSingleton<TabService>();
         sc.AddSingleton<AppController>();
+        sc.AddSingleton<ConversionController>();
+        sc.AddSingleton<IConversionHost>(sp => sp.GetRequiredService<ConversionController>());
+        sc.AddTransient<ConversionSettingsViewModel>();
         sc.AddSingleton<WidgetViewModel>();
         sc.AddSingleton<WidgetWindow>();
         sc.AddTransient<RulesViewModel>();
@@ -198,6 +234,13 @@ public partial class App : Application
         profiles.IsEnabled = profiles.Items.Count > 0;
         menu.Items.Add(profiles);
         if (c.IsRestoring) menu.Items.Add(Item("Verteilung abbrechen", "\uE711", c.CancelRestore));
+        if (_conversion is { } conv)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Datei umwandeln …", "\uE8AB", conv.ChooseAndConvertFile, conv.IsEnabled));
+            menu.Items.Add(Item(conv.IsEnabled ? "Umwandeln pausieren" : "Umwandeln fortsetzen", conv.IsEnabled ? "\uE769" : "\uE768", conv.TogglePause));
+            if (conv.IsBusy) menu.Items.Add(Item("Umwandlung abbrechen", "\uE711", conv.CancelAll));
+        }
         menu.Items.Add(new Separator());
         var updates = _services!.GetRequiredService<UpdateController>();
         if (updates.HasUpdate)
@@ -224,6 +267,7 @@ public partial class App : Application
                 var ctl = _controller; Task.Run(() => ctl.SaveAsync(SessionKind.Auto)).Wait(TimeSpan.FromSeconds(3)); // nicht auf dem UI-Kontext warten (Deadlock)
                 _controller.Dispose();
             }
+            _conversion?.Dispose();
             _tray?.Dispose();
             _services?.Dispose();
             _log?.Info("App", "Desk Control beendet");

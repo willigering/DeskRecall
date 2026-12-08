@@ -1,6 +1,7 @@
-<Window x:Class="DeskRecall.Views.SettingsWindow"
+﻿<Window x:Class="DeskRecall.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:DeskRecall.Views"
         Title="Desk Control – Einstellungen" Width="1000" Height="700" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterScreen" Background="{StaticResource PanelBrush}"
         FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource TextBrush}"
@@ -424,6 +425,11 @@
                         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap" Text="„Standard“ verwendet die letzte Sicherung. Über „Profil speichern“ im Widget kannst du die aktuelle Desktop-Anordnung als benanntes Profil behalten. „Fenster verteilen“ verschiebt die derzeit offenen Fenster anhand des gewählten Profils." />
                     </StackPanel>
                 </ScrollViewer>
+                <!-- ===== Umwandeln (früher Convy) ===== -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedPage.Key, Converter={StaticResource KeyVis}, ConverterParameter=convert}">
+                    <views:ConversionSettingsPage DataContext="{Binding Conversion}" />
+                </ScrollViewer>
+
                 <!-- ===== Erscheinungsbild ===== -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedPage.Key, Converter={StaticResource KeyVis}, ConverterParameter=appearance}">
                     <StackPanel Margin="28,22,28,28" MaxWidth="760" HorizontalAlignment="Left" Width="680">
@@ -715,7 +721,7 @@
                         <TextBlock Text="Datenschutz" Style="{StaticResource SectionText}" />
                         <Border Style="{StaticResource SettingsCard}">
                             <TextBlock TextWrapping="Wrap" Style="{StaticResource DimText}" LineHeight="20"
-                                       Text="Alle Sitzungs- und Einstellungsdaten bleiben lokal auf diesem Rechner. Es gibt keine Telemetrie. Die einzige Netzwerkverbindung ist die optionale Update-Prüfung gegen api.github.com; dabei wird typischerweise Ihre IP-Adresse an GitHub übermittelt. Die Prüfung können Sie unter Allgemein abschalten." />
+                                       Text="Alle Sitzungs- und Einstellungsdaten bleiben lokal auf diesem Rechner. Es gibt keine Telemetrie. Netzwerkverbindungen gibt es nur für die optionale Update-Prüfung gegen api.github.com und – nur auf Ihren Wunsch – für den Download von FFmpeg (Umwandeln); dabei wird typischerweise Ihre IP-Adresse an GitHub übermittelt. Die Prüfung können Sie unter Allgemein abschalten." />
                         </Border>
                         <TextBlock Text="Windows ist eine Marke der Microsoft Corporation." Style="{StaticResource DimText}" Margin="4,8,0,0" />
                     </StackPanel>

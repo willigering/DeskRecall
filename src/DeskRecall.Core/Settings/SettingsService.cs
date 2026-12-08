@@ -1,4 +1,4 @@
-using DeskRecall.Core.Logging;
+﻿using DeskRecall.Core.Logging;
 using DeskRecall.Core.Storage;
 
 namespace DeskRecall.Core.Settings;
@@ -52,9 +52,10 @@ public sealed class SettingsService : ISettingsService
     public static void Normalize(AppSettings s)
     {
         s.General ??= new(); s.Backup ??= new(); s.Restore ??= new(); s.Widget ??= new();
-        s.Desktops ??= new(); s.Monitors ??= new(); s.Exclusions ??= new(); s.Diagnostics ??= new(); s.Update ??= new();
+        s.Desktops ??= new(); s.Monitors ??= new(); s.Exclusions ??= new(); s.Diagnostics ??= new(); s.Update ??= new(); s.Conversion ??= new();
         s.Rules ??= new(); s.Exclusions.ProcessNames ??= new(); s.Exclusions.TitleContains ??= new();
         s.Widget.CollapsedCards ??= new();
+        s.Conversion.Normalize();
         s.Backup.HistoryCount = Math.Clamp(s.Backup.HistoryCount, 3, 200);
         s.Widget.ExpandedWidth = WidgetAppearance.ToPixels(WidgetAppearance.FromPixels(s.Widget.ExpandedWidth));
         s.Widget.OpacityPercent = Math.Clamp(s.Widget.OpacityPercent, WidgetAppearance.MinOpacity, WidgetAppearance.MaxOpacity);

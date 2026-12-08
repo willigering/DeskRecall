@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DeskRecall.Conversion</RootNamespace>
+    <AssemblyName>DeskRecall.Conversion</AssemblyName>
+    <!-- Datei-Umwandlung (übernommen aus Convy 0.6.1, ohne PDF). ImageSharp 3.1.x ist die letzte Apache-2.0-Linie. -->
+    <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DeskRecall.Core\DeskRecall.Core.csproj" />
+  </ItemGroup>
+</Project>

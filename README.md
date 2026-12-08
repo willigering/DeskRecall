@@ -20,6 +20,26 @@ Aktiviere unter **Einstellungen → Fensterverteilung** die Option **Neue Fenste
 
 Für einzelne Programme lässt sich dieselbe Zuordnung unabhängig vom aktiven Profil als Regel konfigurieren. Über **Programm zuordnen …** im Kontextmenü einer Desktop-Karte kannst du diese Regel direkt anlegen.
 
+## Dateien umwandeln (neu in 2.1)
+
+Die Umwandlung aus dem früheren Programm **Convy** ist jetzt in Desk Control eingebaut. Du brauchst also nur noch ein Programm im Hintergrund und ein Symbol im Infobereich.
+
+1. Halte die linke Maustaste etwa eine halbe Sekunde auf einer Datei im Explorer oder auf dem Desktop gedrückt. Ein kurzer Klick und das normale Ziehen funktionieren weiter wie gewohnt.
+2. Rund um die Datei erscheinen Kacheln im Desk-Control-Design: **Video**, **Audio** und **Bild** – aber nur die, die zur Datei passen. Bei einem Video kannst du zum Beispiel das Video umwandeln, die Tonspur speichern oder ein Einzelbild exportieren (mit Bildvorschau zum Auswählen der Stelle).
+3. Fahre mit der Maus über eine Kachel. Die Formate (z. B. MP3, WAV, FLAC, MP4, MP4 H.265, WebM, GIF, PNG, JPG, WebP) und die Profile wie „Hohe Qualität“, „Kleine Datei“ oder „Sehr klein“ klappen aus. Jedes Profil zeigt die geschätzte Größe und – falls reduziert – Auflösung oder Bitrate.
+4. Ein Klick auf ein Profil startet die Umwandlung. Das Original bleibt immer erhalten. Bei längeren Umwandlungen zeigt eine kleine Karte unten rechts den Fortschritt mit **Abbrechen**. Am Ende kommt nur ein kurzer Ton, keine Windows-Benachrichtigung.
+
+Esc oder ein Klick daneben schließt das Menü. Alternativ gibt es im Explorer den Rechtsklick-Eintrag **Mit Desk Control umwandeln** (unter Windows 11 unter „Weitere Optionen anzeigen“) und im Menü des Infobereich-Symbols **Datei umwandeln …** sowie **Umwandeln pausieren**.
+
+Unter **Einstellungen → Umwandeln** stellst du Haltezeit, Speicherort („Neben dem Original“, „Jedes Mal fragen (Speichern als …)“ oder ein fester Ordner), Dateinamen-Vermerk, Fortschrittskarte, Ton und den Rechtsklick-Eintrag ein. Waren Einstellungen aus Convy vorhanden, übernimmt Desk Control sie beim ersten Start einmalig.
+
+- **Bilder** werden direkt umgewandelt, ohne Zusatzprogramm.
+- **Video und Audio** brauchen FFmpeg. Desk Control lädt es nur auf deinen Wunsch von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (ca. 150 MB) in den Datenordner. Ein vorhandenes FFmpeg (neben der EXE, im PATH oder aus Convy) wird automatisch benutzt. FFmpeg ist nicht im Download enthalten.
+- **PDF ist noch nicht enthalten.** PDF-Dateien öffnen kein Umwandeln-Menü.
+- Wenn du Convy bisher zusätzlich laufen hattest, kannst du es beenden und aus dem Autostart nehmen.
+
+![Umwandeln-Menü](docs/screenshots/01-umwandeln-audio.png)
+
 ## Download und vorhandene Profile
 
 - Wenn du DeskRecall bereits nutzt, findest du das Update unter **Einstellungen → Allgemein → Jetzt suchen**. Die App installiert es nach deiner Bestätigung.
@@ -30,6 +50,6 @@ Für einzelne Programme lässt sich dieselbe Zuordnung unabhängig vom aktiven P
 
 Desk Control benötigt keine Administratorrechte. Wenn die virtuelle Desktop-Schnittstelle nach einem Windows-Update eingeschränkt ist, meldet die App das unter **Einstellungen → Diagnose**. Dort siehst du auch, welche Fenster zuletzt verteilt werden konnten.
 
-Die Daten bleiben lokal. Die optionale Update-Suche nutzt die öffentlichen GitHub-Releases. Lizenz und Hinweise zu Komponenten von Dritten stehen in `LICENSE` und `THIRD-PARTY-NOTICES.md`.
+Die Daten bleiben lokal. Die optionale Update-Suche nutzt die öffentlichen GitHub-Releases. Netzwerkzugriff für das Umwandeln gibt es nur, wenn du FFmpeg herunterladen lässt. Lizenz und Hinweise zu Komponenten von Dritten stehen in `LICENSE` und `THIRD-PARTY-NOTICES.md`.
 
 © 2026 Willi Gering, Gering Digital

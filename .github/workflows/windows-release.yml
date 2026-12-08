@@ -45,7 +45,9 @@ jobs:
 
       - name: Tests ausführen
         if: steps.version.outputs.exists != 'true'
-        run: dotnet test tests/DeskRecall.Core.Tests/DeskRecall.Core.Tests.csproj -c Release -p:BuildNumber=${{ steps.version.outputs.build }}
+        run: |
+          dotnet test tests/DeskRecall.Core.Tests/DeskRecall.Core.Tests.csproj -c Release -p:BuildNumber=${{ steps.version.outputs.build }}
+          dotnet test tests/DeskRecall.Conversion.Tests/DeskRecall.Conversion.Tests.csproj -c Release -p:BuildNumber=${{ steps.version.outputs.build }}
 
       - name: Windows-Pakete erstellen
         if: steps.version.outputs.exists != 'true'
@@ -96,8 +98,8 @@ jobs:
           Die portable Variante (`DeskControl-*-portable-win-x64.zip`) enthält die Laufzeit und benötigt keine Installation.
           Die kleine Variante (`DeskControl-*-win-x64.zip`) setzt die .NET 10 Desktop Runtime x64 voraus.
 
-          Fenster verteilen ordnet offene Fenster nach Profil und Programmregeln zu.
-          Die Autostart-Funktion und der Programmstart aus Profilen entfallen.
+          Neu in 2.1: Die Datei-Umwandlung aus Convy ist eingebaut (Datei gedrückt halten → Video, Audio, Bild). PDF ist noch nicht enthalten.
+          FFmpeg ist nicht enthalten und wird nur auf Wunsch geladen.
 
           Begleitende `.sha256`-Dateien prüfen die Archive. Beim Aktualisieren aus der App werden Größe und – sofern veröffentlicht – SHA-256 geprüft. Profile und Einstellungen bleiben erhalten.
           EOF

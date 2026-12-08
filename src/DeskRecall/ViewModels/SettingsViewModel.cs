@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -38,12 +38,13 @@ public sealed class SettingsViewModel : ObservableObject
 
     public SettingsViewModel(ISettingsService settings, AutostartService autostart, RulesViewModel rules, ProfilesViewModel profiles, IProfileManager profileStore,
         HistoryViewModel history, DiagnosticsViewModel diagnostics, AppController controller, IMonitorManager monitors, IVirtualDesktopService vd, ISessionStore store,
-        UpdateController updates)
+        UpdateController updates, ConversionSettingsViewModel conversion)
     {
         _settings = settings; _autostart = autostart; _store = store; _profileStore = profileStore;
         Rules = rules; Profiles = profiles; History = history; Diagnostics = diagnostics;
         _controller = controller; _monitors = monitors; _vd = vd;
         Updates = updates;
+        Conversion = conversion;
         _commitTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         _commitTimer.Tick += (_, _) => { _commitTimer.Stop(); _settings.Update(_ => { }); };
         Pages = new()
@@ -53,6 +54,7 @@ public sealed class SettingsViewModel : ObservableObject
             new NavItem { Key = "restore", Title = "Fensterverteilung", Glyph = "\uE777" },
             new NavItem { Key = "rules", Title = "Programmregeln", Glyph = "\uE8FD" },
             new NavItem { Key = "profiles", Title = "Profile", Glyph = "\uE81E" },
+            new NavItem { Key = "convert", Title = "Umwandeln", Glyph = "\uE8AB" },
             new NavItem { Key = "appearance", Title = "Erscheinungsbild", Glyph = "\uE790" },
             new NavItem { Key = "desktops", Title = "Virtuelle Desktops", Glyph = "\uE7C4" },
             new NavItem { Key = "monitors", Title = "Monitore", Glyph = "\uE7F4" },
@@ -82,6 +84,9 @@ public sealed class SettingsViewModel : ObservableObject
     private readonly IVirtualDesktopService _vd;
 
     private AppSettings S => _settings.Current;
+
+    /// <summary>Seite „Umwandeln“ (eingebaute Datei-Umwandlung, früher Convy).</summary>
+    public ConversionSettingsViewModel Conversion { get; }
 
     private void Commit([System.Runtime.CompilerServices.CallerMemberName] string? name = null, bool preview = false)
     {

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using DeskRecall.Services;
@@ -16,7 +16,8 @@ public partial class SettingsWindow : Window
         _vm = vm;
         DataContext = vm;
         SourceInitialized += (_, _) => UiNative.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
-        Closing += (_, _) => { _vm.Flush(); _vm.Rules.Flush(); };
+        Closing += (_, _) => { _vm.Flush(); _vm.Rules.Flush(); _vm.Conversion.Flush(); };
+        Activated += (_, _) => _vm.Conversion.RefreshStatus();
     }
 
     public void ShowPage(string key)

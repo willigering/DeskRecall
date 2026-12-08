@@ -31,3 +31,15 @@ SOFTWARE.
 ## Microsoft.Extensions.DependencyInjection – MIT-Lizenz, © .NET Foundation and Contributors
 
 ## xUnit.net (nur Tests) – Apache-2.0, © .NET Foundation and Contributors
+
+## SixLabors.ImageSharp 3.1 – Six Labors Split License 1.0 (für Open-Source-Projekte unter Apache-2.0), © Six Labors
+
+Wird für die Bildumwandlung (Umwandeln → Bild) verwendet. Lizenztext: https://github.com/SixLabors/ImageSharp/blob/v3.1.12/LICENSE
+
+## FFmpeg – nicht enthalten
+
+Desk Control enthält kein FFmpeg. Für Video- und Audio-Umwandlungen lädt die App FFmpeg nur auf ausdrücklichen Wunsch von https://github.com/BtbN/FFmpeg-Builds herunter (GPL-Build) oder nutzt ein bereits vorhandenes ffmpeg.exe. FFmpeg ist ein Projekt von https://ffmpeg.org und steht unter LGPL/GPL.
+
+## Convy (Willi Gering) – MIT-Lizenz
+
+Die Umwandlungsfunktion stammt aus Convy 0.6.1 (https://github.com/willigering/Convy), © 2026 Willi Gering.

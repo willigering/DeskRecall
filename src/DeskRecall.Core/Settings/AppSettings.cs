@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using DeskRecall.Core.Models;
 using DeskRecall.Core.Rules;
@@ -19,6 +19,7 @@ public sealed class AppSettings
     public ExclusionSettings Exclusions { get; set; } = new();
     public DiagnosticsSettings Diagnostics { get; set; } = new();
     public UpdateSettings Update { get; set; } = new();
+    public ConversionSettings Conversion { get; set; } = new();
     public List<AppRule> Rules { get; set; } = new();
     public string ActiveProfile { get; set; } = SessionProfile.DefaultName;
 
