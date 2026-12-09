@@ -525,7 +525,9 @@ public partial class WidgetWindow : Window
         var grabY = Math.Clamp(_dragGrab.Y, 0, Math.Max(0, Height));
         var desiredLeft = cursorX - grabX;
         var desiredTop = cursorY - grabY;
-        var edge = WidgetPlacement.NearestEdge(ToWork(work), desiredLeft, desiredTop, Width, Height, current);
+        // Seite nur am Zeiger festmachen. Die Widget-Größe dreht sich mit der Kante,
+        // und ein Rechteck in der Ecke läge abwechselnd an beiden Rändern.
+        var edge = WidgetPlacement.NearestEdge(ToWork(work), cursorX, cursorY, current);
         var (width, height) = SizeFor(edge, work);
         if (Math.Abs(Width - width) > 0.5 || Math.Abs(Height - height) > 0.5)
         {

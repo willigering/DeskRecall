@@ -39,26 +39,45 @@ public static class WidgetPlacement
     {
         var right = left + width;
         var bottom = top + height;
-        double Dist(WidgetDock edge) => edge switch
+        return Choose(current, hysteresis, edge => edge switch
         {
             WidgetDock.Left => left - work.Left,
             WidgetDock.Right => work.Right - right,
             WidgetDock.Top => top - work.Top,
             _ => work.Bottom - bottom,
-        };
+        });
+    }
 
+    /// <summary>
+    /// Kante, der der Zeiger am nächsten ist. Die Entscheidung hängt nur vom Zeiger ab:
+    /// in der Ecke würde sonst der Seitenwechsel die Widget-Größe drehen und die Kante
+    /// im nächsten Schritt wieder umspringen. Die aktuelle Kante bleibt, solange sie
+    /// höchstens <paramref name="hysteresis"/> weiter weg ist. Bei gleichem Abstand
+    /// gewinnt die aktuelle Kante, sonst links vor rechts vor oben vor unten.
+    /// </summary>
+    public static WidgetDock NearestEdge(WorkRect work, double x, double y, WidgetDock current, double hysteresis = 36) =>
+        Choose(current, hysteresis, edge => edge switch
+        {
+            WidgetDock.Left => x - work.Left,
+            WidgetDock.Right => work.Right - x,
+            WidgetDock.Top => y - work.Top,
+            _ => work.Bottom - y,
+        });
+
+    static WidgetDock Choose(WidgetDock current, double hysteresis, Func<WidgetDock, double> distance)
+    {
         var best = current;
         var bestDistance = double.MaxValue;
         foreach (var edge in new[] { WidgetDock.Left, WidgetDock.Right, WidgetDock.Top, WidgetDock.Bottom })
         {
-            var distance = Dist(edge);
-            if (distance < bestDistance)
+            var value = distance(edge);
+            if (value < bestDistance)
             {
-                bestDistance = distance;
+                bestDistance = value;
                 best = edge;
             }
         }
-        return Dist(current) <= bestDistance + hysteresis ? current : best;
+        return distance(current) <= bestDistance + hysteresis ? current : best;
     }
 
     /// <summary>Lage der Mitte entlang der Kante, 0…1.</summary>

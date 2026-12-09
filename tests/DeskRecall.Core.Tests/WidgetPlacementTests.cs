@@ -99,6 +99,40 @@ public class WidgetPlacementTests
     }
 
     [Fact]
+    public void Corner_follows_the_pointer_and_stays_there()
+    {
+        // Zeiger 20 px vor der rechten Kante und 80 px unter der oberen: rechts gewinnt,
+        // auch wenn die aktuelle Kante oben ist. Dieselbe Stelle noch einmal gefragt bleibt rechts.
+        var edge = WidgetPlacement.NearestEdge(Screen, 980, 80, WidgetDock.Top);
+        Assert.Equal(WidgetDock.Right, edge);
+        Assert.Equal(WidgetDock.Right, WidgetPlacement.NearestEdge(Screen, 980, 80, edge));
+    }
+
+    [Fact]
+    public void Corner_switches_only_when_the_other_side_is_clearly_closer()
+    {
+        // 10 px unter der Oberkante, 200 px vor der rechten Kante.
+        var edge = WidgetPlacement.NearestEdge(Screen, 800, 10, WidgetDock.Right);
+        Assert.Equal(WidgetDock.Top, edge);
+        Assert.Equal(WidgetDock.Top, WidgetPlacement.NearestEdge(Screen, 800, 10, edge));
+    }
+
+    [Fact]
+    public void Diagonal_keeps_the_side_already_chosen()
+    {
+        // Genau auf der Winkelhalbierenden der Ecke bleibt die bisherige Seite.
+        Assert.Equal(WidgetDock.Top, WidgetPlacement.NearestEdge(Screen, 970, 30, WidgetDock.Top, hysteresis: 0));
+        Assert.Equal(WidgetDock.Right, WidgetPlacement.NearestEdge(Screen, 970, 30, WidgetDock.Right, hysteresis: 0));
+    }
+
+    [Fact]
+    public void Diagonal_without_a_current_side_picks_the_vertical_edge()
+    {
+        Assert.Equal(WidgetDock.Right, WidgetPlacement.NearestEdge(Screen, 970, 30, WidgetDock.Bottom, hysteresis: 0));
+        Assert.Equal(WidgetDock.Left, WidgetPlacement.NearestEdge(Screen, 30, 30, WidgetDock.Bottom, hysteresis: 0));
+    }
+
+    [Fact]
     public void Snap_follows_the_pointer_along_the_edge()
     {
         var snapped = WidgetPlacement.Snap(Screen, WidgetDock.Right, 1000 - 220 - 8, 100, 220, 400, margin: 8);
