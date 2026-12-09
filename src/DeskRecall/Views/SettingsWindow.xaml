@@ -95,7 +95,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Position" />
-                                    <TextBlock Text="Bildschirmrand, an dem das Widget sitzt." Style="{StaticResource DimText}" Margin="0,2,0,0" />
+                                    <TextBlock Text="Rechts, links, oben oder unten. Am Rand lässt sich das Widget ziehen – eingeklappt und aufgeklappt." Style="{StaticResource DimText}" Margin="0,2,0,0" />
                                 </StackPanel>
                                 <ComboBox Grid.Column="1" Width="220" ItemsSource="{Binding DockOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Dock}" />
                             </Grid>

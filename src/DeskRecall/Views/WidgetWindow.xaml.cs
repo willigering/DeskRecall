@@ -1,10 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using DeskRecall.Core.Geometry;
 using DeskRecall.Core.Models;
 using DeskRecall.Core.Settings;
 using DeskRecall.Services;
@@ -14,8 +16,10 @@ using static DeskRecall.Services.UiNative;
 namespace DeskRecall.Views;
 
 /// <summary>
-/// Das Widget am Bildschirmrand. Es nimmt niemals den Fokus (WS_EX_NOACTIVATE + Toolfenster),
-/// erscheint nicht in Alt-Tab/Taskleiste und blendet sich bei Vollbild-Anwendungen aus.
+/// Das Widget am Bildschirmrand. Es lässt sich an allen vier Rändern entlangziehen,
+/// eingeklappt und aufgeklappt, und bleibt dabei am Rand. Es nimmt niemals den Fokus
+/// (WS_EX_NOACTIVATE + Toolfenster), erscheint nicht in Alt-Tab/Taskleiste und blendet
+/// sich bei Vollbild-Anwendungen aus.
 /// </summary>
 public partial class WidgetWindow : Window
 {
@@ -38,6 +42,14 @@ public partial class WidgetWindow : Window
     private bool _appliedAcrylicWanted;
     private uint _appliedTint;
     private bool _sizeInitialized;
+    private bool _dragArmed;
+    private bool _dragging;
+    private Point _dragGrab;
+    private double _pressLeft, _pressTop;
+    private Point _pressScreen;
+    private WidgetDock? _dragDock;
+    private double? _dragAlong;
+    private bool _stripHorizontal;
 
     public event Action? SettingsRequested;
 
@@ -105,7 +117,7 @@ public partial class WidgetWindow : Window
         Topmost = w.AlwaysOnTop;
         var scale = Math.Clamp(w.ScalePercent, 75, 150) / 100.0;
         RootScale.ScaleX = RootScale.ScaleY = scale;
-        ExpandGlyph.Text = w.Dock == WidgetDock.Right ? "\uE76B" : "\uE76C";
+        UpdateExpandGlyph(w.Dock);
         CollapseButton.Visibility = w.Mode == WidgetDisplayMode.AlwaysExpanded ? Visibility.Collapsed : Visibility.Visible;
         CollapseButton.ToolTip = w.Mode == WidgetDisplayMode.TrayOnly ? "Ausblenden (Infobereich)" : "Einklappen";
         ApplyBackground();
@@ -168,49 +180,94 @@ public partial class WidgetWindow : Window
         PositionWindow();
     }
 
-    /// <summary>Oben und unten bleibt je dieser Anteil der Arbeitsfläche frei (Fenster-X, Taskleisten-Hinweise bleiben erreichbar).</summary>
+    /// <summary>Oben und unten bleibt je dieser Anteil der Arbeitsfläche frei, damit das ausgeklappte Widget nicht den ganzen Monitor füllt.</summary>
     private const double FreeFraction = 0.15;
     private const double MinExpandedHeight = 220;
+    private const double EdgeThickness = 4;
+    private const double EdgeSpan = 156;
+    private const double EdgeMargin = 8;
+    private const double DragSlop = 5;
     private bool _heightUpdateQueued;
 
-    /// <summary>Positioniert das Widget am rechten/linken Rand des Arbeitsbereichs, so hoch wie der Inhalt und senkrecht zentriert.</summary>
+    /// <summary>Setzt das Widget an den gespeicherten Rand und an die gespeicherte Stelle entlang dieses Rands.</summary>
     public void PositionWindow()
     {
-        var w = _settings.Current.Widget;
-        var work = GetWorkArea();
-        var scale = RootScale.ScaleX;
-        const double margin = 8;
-        double width = _presentation switch
-        {
-            Presentation.Expanded => Math.Clamp(w.ExpandedWidth, 180, 420) * scale,
-            Presentation.Strip => 44 * scale,
-            _ => 3,
-        };
+        if (_dragging) return;
+        var widget = _settings.Current.Widget;
+        LayoutAt(widget.Dock, widget.Along, GetWorkArea(), allowAnimation: true);
+    }
+
+    private void LayoutAt(WidgetDock dock, double along, Rect work, bool allowAnimation)
+    {
+        var widget = _settings.Current.Widget;
+        OrientStrip(dock);
+        var (width, height) = SizeFor(dock, work);
+        var margin = _presentation == Presentation.Edge ? 0 : EdgeMargin;
+        var slot = WidgetPlacement.Place(ToWork(work), dock, along, width, height, margin);
+        UpdateExpandGlyph(dock);
+        var animate = allowAnimation && widget.Animations && _sizeInitialized && _presentation == Presentation.Expanded
+                      && (Math.Abs(Width - width) > 0.5 || Math.Abs(Left - slot.Left) > 0.5 || Math.Abs(Top - slot.Top) > 0.5);
+        ApplyBounds(width, height, slot.Left, slot.Top, animate);
+        _sizeInitialized = true;
+    }
+
+    private (double Width, double Height) SizeFor(WidgetDock dock, Rect work)
+    {
+        var widget = _settings.Current.Widget;
+        var scale = RootScale.ScaleX <= 0 ? 1 : RootScale.ScaleX;
         var maxHeight = MaxBandHeight(work);
-        double height = _presentation switch
+        return _presentation switch
         {
-            Presentation.Expanded => ExpandedTargetHeight(maxHeight),
-            Presentation.Edge => maxHeight,
-            _ => Math.Min(maxHeight, MeasureStripHeight()),
+            Presentation.Expanded => (Math.Clamp(widget.ExpandedWidth, 180, 420) * scale, ExpandedTargetHeight(maxHeight)),
+            Presentation.Strip => MeasureStrip(dock, scale, Math.Max(44, WidgetPlacement.IsVertical(dock) ? work.Height : work.Width)),
+            _ => WidgetPlacement.IsVertical(dock) ? (EdgeThickness, EdgeSpan * scale) : (EdgeSpan * scale, EdgeThickness),
         };
-        var left = w.Dock == WidgetDock.Right ? work.Right - width - (_presentation == Presentation.Edge ? 0 : margin) : work.Left + (_presentation == Presentation.Edge ? 0 : margin);
-        var top = work.Top + (work.Height - height) / 2;
-        var animate = w.Animations && _sizeInitialized && _presentation == Presentation.Expanded
-                      && (Math.Abs(Width - width) > 0.5 || Math.Abs(Left - left) > 0.5);
+    }
+
+    private void ApplyBounds(double width, double height, double left, double top, bool animate)
+    {
         if (animate)
         {
             AnimateLayout(width, height, left, top);
+            return;
         }
-        else
+        BeginAnimation(WidthProperty, null);
+        BeginAnimation(HeightProperty, null);
+        BeginAnimation(LeftProperty, null);
+        BeginAnimation(TopProperty, null);
+        Width = width;
+        Height = height;
+        Left = left;
+        Top = top;
+        UpdateRegion();
+    }
+
+    private void UpdateExpandGlyph(WidgetDock dock)
+    {
+        ExpandGlyph.Text = dock switch
         {
-            BeginAnimation(WidthProperty, null);
-            BeginAnimation(HeightProperty, null);
-            BeginAnimation(LeftProperty, null);
-            BeginAnimation(TopProperty, null);
-            Width = width; Height = height; Left = left; Top = top;
-            UpdateRegion();
-        }
-        _sizeInitialized = true;
+            WidgetDock.Right => "\uE76B",
+            WidgetDock.Left => "\uE76C",
+            WidgetDock.Top => "\uE70D",
+            _ => "\uE70E",
+        };
+    }
+
+    /// <summary>Senkrechte Leiste links und rechts, waagerechte Leiste oben und unten.</summary>
+    private void OrientStrip(WidgetDock dock)
+    {
+        var horizontal = !WidgetPlacement.IsVertical(dock);
+        if (_stripHorizontal == horizontal) return;
+        _stripHorizontal = horizontal;
+        StripStack.Orientation = horizontal ? Orientation.Horizontal : Orientation.Vertical;
+        StripPanel.Padding = horizontal ? new Thickness(10, 0, 10, 0) : new Thickness(0, 10, 0, 10);
+        StripPanel.Width = horizontal ? double.NaN : 44;
+        StripPanel.Height = horizontal ? 44 : double.NaN;
+        StripLogo.Margin = horizontal ? new Thickness(0, 0, 8, 0) : new Thickness(0, 0, 0, 8);
+        StripDot.Margin = horizontal ? new Thickness(0, 0, 8, 0) : new Thickness(0, 0, 0, 8);
+        StripAdd.Margin = horizontal ? new Thickness(6, 0, 0, 0) : new Thickness(0, 6, 0, 0);
+        StripExpand.Margin = horizontal ? new Thickness(2, 0, 0, 0) : new Thickness(0, 2, 0, 0);
+        StripChips.ItemsPanel = (ItemsPanelTemplate)FindResource(horizontal ? "HorizontalStripPanel" : "VerticalStripPanel");
     }
 
     private static double MaxBandHeight(Rect work) => Math.Max(MinExpandedHeight, work.Height * (1 - 2 * FreeFraction));
@@ -229,19 +286,23 @@ public partial class WidgetWindow : Window
 
     private void QueueHeightUpdate()
     {
-        if (_heightUpdateQueued || _presentation != Presentation.Expanded) return;
+        if (_heightUpdateQueued || _dragging || _presentation != Presentation.Expanded) return;
         _heightUpdateQueued = true;
         Dispatcher.BeginInvoke(() =>
         {
             _heightUpdateQueued = false;
-            if (_presentation != Presentation.Expanded || _hwnd == IntPtr.Zero || !IsVisible) return;
+            if (_dragging || _presentation != Presentation.Expanded || _hwnd == IntPtr.Zero || !IsVisible) return;
             var work = GetWorkArea();
+            var widget = _settings.Current.Widget;
             var height = ExpandedTargetHeight(MaxBandHeight(work));
-            var top = work.Top + (work.Height - height) / 2;
-            if (Math.Abs(Height - height) < 0.75 && Math.Abs(Top - top) < 0.75) return;
+            var slot = WidgetPlacement.Place(ToWork(work), widget.Dock, widget.Along, Width, height, EdgeMargin);
+            if (Math.Abs(Height - height) < 0.75 && Math.Abs(Top - slot.Top) < 0.75 && Math.Abs(Left - slot.Left) < 0.75) return;
             BeginAnimation(HeightProperty, null);
             BeginAnimation(TopProperty, null);
-            Height = height; Top = top;
+            BeginAnimation(LeftProperty, null);
+            Height = height;
+            Top = slot.Top;
+            Left = slot.Left;
             UpdateRegion();
         }, DispatcherPriority.Background);
     }
@@ -264,19 +325,37 @@ public partial class WidgetWindow : Window
         Run(TopProperty, top, UpdateRegion);
     }
 
-    private double MeasureStripHeight()
+    private (double Width, double Height) MeasureStrip(WidgetDock dock, double scale, double maxAlong)
     {
-        StripPanel.Measure(new Size(44, double.PositiveInfinity));
-        return Math.Max(160, StripPanel.DesiredSize.Height * RootScale.ScaleY + 4);
+        OrientStrip(dock);
+        StripPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var horizontal = !WidgetPlacement.IsVertical(dock);
+        if (horizontal)
+        {
+            var width = Math.Min(Math.Max(120, StripPanel.DesiredSize.Width * scale + 4), maxAlong);
+            return (width, 44 * scale);
+        }
+        var height = Math.Min(Math.Max(160, StripPanel.DesiredSize.Height * scale + 4), maxAlong);
+        return (44 * scale, height);
     }
 
-    /// <summary>Arbeitsbereich des Monitors, auf dem das Widget liegt (bzw. Hauptmonitor) – in WPF-Einheiten.</summary>
-    private Rect GetWorkArea()
+    private static WorkRect ToWork(Rect work) => new(work.Left, work.Top, work.Right, work.Bottom);
+
+    /// <summary>Arbeitsbereich des Monitors, auf dem das Widget liegt (bzw. unter dem Zeiger) – in WPF-Einheiten.</summary>
+    private Rect GetWorkArea(POINT? atPhysical = null)
     {
         try
         {
-            IntPtr mon = _hwnd != IntPtr.Zero ? MonitorFromWindow(_hwnd, 1 /* PRIMARY */) : MonitorFromPoint(new POINT(), 1);
-            if (_firstPlacement) { mon = MonitorFromPoint(new POINT(), 1); _firstPlacement = false; }
+            IntPtr mon;
+            if (atPhysical is POINT p)
+                mon = MonitorFromPoint(p, 2 /* NEAREST */);
+            else if (_firstPlacement)
+            {
+                mon = MonitorFromPoint(new POINT(), 1);
+                _firstPlacement = false;
+            }
+            else
+                mon = _hwnd != IntPtr.Zero ? MonitorFromWindow(_hwnd, 1 /* PRIMARY */) : MonitorFromPoint(new POINT(), 1);
             var mi = new MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
             if (GetMonitorInfo(mon, ref mi))
             {
@@ -308,6 +387,8 @@ public partial class WidgetWindow : Window
 
     [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool redraw);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr SetCapture(IntPtr hWnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ReleaseCapture();
 
     private void UpdateStatusDot()
     {
@@ -378,7 +459,159 @@ public partial class WidgetWindow : Window
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount == 2 && _settings.Current.Widget.Mode == WidgetDisplayMode.Collapsible) { Collapse_Click(sender, e); }
+        if (e.ClickCount == 2 && _settings.Current.Widget.Mode == WidgetDisplayMode.Collapsible)
+        {
+            EndDrag(commit: false);
+            Collapse_Click(sender, e);
+            return;
+        }
+        if (IsInteractiveControl(e.OriginalSource as DependencyObject)) return;
+        ArmDrag(e);
+    }
+
+    private void Strip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (IsInteractiveControl(e.OriginalSource as DependencyObject)) return;
+        ArmDrag(e);
+    }
+
+    private void Edge_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => ArmDrag(e);
+
+    private void ArmDrag(MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left) return;
+        _dragArmed = true;
+        _dragging = false;
+        _dragDock = null;
+        _dragAlong = null;
+        _dragGrab = e.GetPosition(this);
+        _pressLeft = Left;
+        _pressTop = Top;
+        try { _pressScreen = PointToScreen(_dragGrab); }
+        catch { _pressScreen = new Point(_pressLeft + _dragGrab.X, _pressTop + _dragGrab.Y); }
+    }
+
+    protected override void OnPreviewMouseMove(MouseEventArgs e)
+    {
+        base.OnPreviewMouseMove(e);
+        if (!_dragArmed) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            EndDrag(commit: _dragging);
+            return;
+        }
+        Point screen;
+        try { screen = PointToScreen(e.GetPosition(this)); }
+        catch { return; }
+        var dpi = DpiScale();
+        var dx = (screen.X - _pressScreen.X) / dpi;
+        var dy = (screen.Y - _pressScreen.Y) / dpi;
+        if (!_dragging)
+        {
+            if (dx * dx + dy * dy < DragSlop * DragSlop) return;
+            _dragging = true;
+            _hideTimer.Stop();
+            FreezeLayout();
+            if (!CaptureMouse() && _hwnd != IntPtr.Zero) SetCapture(_hwnd);
+            Cursor = Cursors.SizeAll;
+        }
+
+        var cursorX = _pressLeft + _dragGrab.X + dx;
+        var cursorY = _pressTop + _dragGrab.Y + dy;
+        GetCursorPos(out var physical);
+        var work = GetWorkArea(physical);
+        var current = _dragDock ?? _settings.Current.Widget.Dock;
+        var grabX = Math.Clamp(_dragGrab.X, 0, Math.Max(0, Width));
+        var grabY = Math.Clamp(_dragGrab.Y, 0, Math.Max(0, Height));
+        var desiredLeft = cursorX - grabX;
+        var desiredTop = cursorY - grabY;
+        var edge = WidgetPlacement.NearestEdge(ToWork(work), desiredLeft, desiredTop, Width, Height, current);
+        var (width, height) = SizeFor(edge, work);
+        if (Math.Abs(Width - width) > 0.5 || Math.Abs(Height - height) > 0.5)
+        {
+            Width = width;
+            Height = height;
+            grabX = Math.Clamp(_dragGrab.X, 0, Math.Max(0, width));
+            grabY = Math.Clamp(_dragGrab.Y, 0, Math.Max(0, height));
+            desiredLeft = cursorX - grabX;
+            desiredTop = cursorY - grabY;
+        }
+        var along = WidgetPlacement.AlongFromCenter(ToWork(work), edge, desiredLeft + width / 2, desiredTop + height / 2);
+        var margin = _presentation == Presentation.Edge ? 0 : EdgeMargin;
+        var slot = WidgetPlacement.Place(ToWork(work), edge, along, width, height, margin);
+        _dragDock = edge;
+        _dragAlong = along;
+        UpdateExpandGlyph(edge);
+        ApplyBounds(width, height, slot.Left, slot.Top, animate: false);
+    }
+
+    protected override void OnPreviewMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseLeftButtonUp(e);
+        if (!_dragArmed) return;
+        var moved = _dragging;
+        EndDrag(commit: moved);
+        if (moved) e.Handled = true;
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        if (_dragging) EndDrag(commit: true);
+    }
+
+    private void EndDrag(bool commit)
+    {
+        if (!_dragArmed && !_dragging) return;
+        var dock = _dragDock;
+        var along = _dragAlong;
+        var moved = _dragging;
+        _dragArmed = false;
+        _dragging = false;
+        _dragDock = null;
+        _dragAlong = null;
+        Cursor = null;
+        if (moved)
+        {
+            if (IsMouseCaptured) ReleaseMouseCapture();
+            ReleaseCapture();
+        }
+        if (!commit || !moved || dock is not WidgetDock edge || along is not double offset) return;
+        _settings.Update(s =>
+        {
+            s.Widget.Dock = edge;
+            s.Widget.Along = offset;
+        });
+    }
+
+    private void FreezeLayout()
+    {
+        var left = Left;
+        var top = Top;
+        var width = Width;
+        var height = Height;
+        BeginAnimation(LeftProperty, null);
+        BeginAnimation(TopProperty, null);
+        BeginAnimation(WidthProperty, null);
+        BeginAnimation(HeightProperty, null);
+        Left = left;
+        Top = top;
+        Width = width;
+        Height = height;
+    }
+
+    private double DpiScale()
+    {
+        if (_hwnd == IntPtr.Zero) return 1;
+        var dpi = GetDpiForWindow(_hwnd) / 96.0;
+        return dpi <= 0 ? 1 : dpi;
+    }
+
+    private static bool IsInteractiveControl(DependencyObject? source)
+    {
+        for (var node = source; node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is ButtonBase or TextBoxBase or Selector) return true;
+        return false;
     }
 
     private void Status_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => _vm.ToggleStatusCommand.Execute(null);
@@ -387,11 +620,13 @@ public partial class WidgetWindow : Window
 
     private void Panel_MouseLeave(object sender, MouseEventArgs e)
     {
+        if (_dragging || _dragArmed) return;
         if (_settings.Current.Widget.Mode == WidgetDisplayMode.AutoHide && _presentation == Presentation.Expanded) _hideTimer.Start();
     }
 
     private void Edge_MouseEnter(object sender, MouseEventArgs e)
     {
+        if (_dragging || _dragArmed) return;
         if (_settings.Current.Widget.Mode == WidgetDisplayMode.AutoHide) ApplyPresentation(Presentation.Expanded);
     }
 

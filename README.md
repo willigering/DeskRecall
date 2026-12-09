@@ -40,6 +40,16 @@ Unter **Einstellungen → Umwandeln** stellst du Haltezeit, Speicherort („Nebe
 
 ![Umwandeln-Menü](docs/screenshots/01-umwandeln-audio.png)
 
+## Widget verschieben
+
+Das Widget sitzt immer am Bildschirmrand. Sie können es rechts, links, oben oder unten ablegen.
+
+- **Aufgeklappt:** die Titelleiste ziehen. Ein Doppelklick klappt ein.
+- **Eingeklappt:** die Leiste ziehen. Ein Klick auf das Logo oder den Pfeil klappt wieder auf.
+- Ziehen Sie über eine Ecke hinaus, wechselt das Widget auf den benachbarten Rand. Oben und unten liegt die eingeklappte Leiste waagerecht.
+
+Dieselbe Stelle gilt für beide Zustände und bleibt gespeichert. Unter **Einstellungen → Allgemein → Position** können Sie den Rand auch direkt wählen.
+
 ## Download und vorhandene Profile
 
 - Wenn du DeskRecall bereits nutzt, findest du das Update unter **Einstellungen → Allgemein → Jetzt suchen**. Die App installiert es nach deiner Bestätigung.

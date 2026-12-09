@@ -259,7 +259,7 @@
 
         <!-- Nummer in der eingeklappten Leiste -->
         <DataTemplate x:Key="StripItemTemplate" DataType="{x:Type vm:DesktopCardViewModel}">
-            <Border x:Name="Chip" Width="28" Height="28" CornerRadius="7" Margin="0,3" Background="{StaticResource HoverBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+            <Border x:Name="Chip" Width="28" Height="28" CornerRadius="7" Margin="3" Background="{StaticResource HoverBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
                     Cursor="Hand" ToolTip="{Binding DisplayName}" AllowDrop="True" MouseLeftButtonUp="StripChip_MouseLeftButtonUp"
                     DragEnter="Card_DragEnter" DragOver="Card_DragOver" DragLeave="Card_DragLeave" Drop="Card_Drop">
                 <TextBlock x:Name="ChipText" Text="{Binding ShortNumber}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -278,6 +278,13 @@
                 </Trigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="VerticalStripPanel">
+            <StackPanel Orientation="Vertical" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="HorizontalStripPanel">
+            <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
     </Window.Resources>
 
     <Grid x:Name="Root">
@@ -298,7 +305,9 @@
                 </Grid.RowDefinitions>
 
                 <!-- Kopfzeile -->
-                <Grid Grid.Row="0" Margin="2,0,0,10" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid Grid.Row="0" Margin="2,0,0,10" Background="Transparent" Cursor="SizeAll"
+                      ToolTip="Ziehen, um das Widget am Bildschirmrand zu verschieben. Doppelklick klappt ein."
+                      MouseLeftButtonDown="Header_MouseLeftButtonDown">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -482,19 +491,22 @@
 
         <!-- ================= Eingeklappte Leiste (≈40 px) ================= -->
         <Border x:Name="StripPanel" Visibility="Collapsed" Width="44" CornerRadius="12" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
-                Background="#D91E1B26" Padding="0,10" VerticalAlignment="Center" MouseEnter="Panel_MouseEnter" MouseLeave="Panel_MouseLeave">
-            <StackPanel HorizontalAlignment="Center">
-                <Image Source="{StaticResource LogoImage}" Width="20" Height="20" Margin="0,0,0,8" Cursor="Hand" MouseLeftButtonUp="Expand_Click" ToolTip="Desk Control öffnen" />
+                Background="#D91E1B26" Padding="0,10" VerticalAlignment="Center" HorizontalAlignment="Center"
+                Cursor="SizeAll" ToolTip="Ziehen, um die Leiste am Bildschirmrand zu verschieben"
+                MouseEnter="Panel_MouseEnter" MouseLeave="Panel_MouseLeave" MouseLeftButtonDown="Strip_MouseLeftButtonDown">
+            <StackPanel x:Name="StripStack" HorizontalAlignment="Center">
+                <Image x:Name="StripLogo" Source="{StaticResource LogoImage}" Width="20" Height="20" Margin="0,0,0,8" Cursor="Hand" MouseLeftButtonUp="Expand_Click" ToolTip="Desk Control öffnen" />
                 <Ellipse x:Name="StripDot" Width="7" Height="7" Fill="{StaticResource GreenBrush}" Margin="0,0,0,8" HorizontalAlignment="Center" ToolTip="{Binding StatusText}" />
-                <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
-                <Button Style="{StaticResource IconButton}" Content="&#xE710;" Margin="0,6,0,0" Command="{Binding AddDesktopCommand}" ToolTip="Neuer Desktop" />
-                <Button Style="{StaticResource IconButton}" Margin="0,2,0,0" Click="Expand_Click" ToolTip="Ausklappen">
+                <ItemsControl x:Name="StripChips" ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
+                <Button x:Name="StripAdd" Style="{StaticResource IconButton}" Content="&#xE710;" Margin="0,6,0,0" Command="{Binding AddDesktopCommand}" ToolTip="Neuer Desktop" />
+                <Button x:Name="StripExpand" Style="{StaticResource IconButton}" Margin="0,2,0,0" Click="Expand_Click" ToolTip="Ausklappen">
                     <TextBlock x:Name="ExpandGlyph" Text="&#xE76B;" FontFamily="{StaticResource IconFont}" FontSize="11" />
                 </Button>
             </StackPanel>
         </Border>
 
-        <!-- ================= Auto-Ausblenden: unsichtbarer Rand-Auslöser ================= -->
-        <Border x:Name="EdgeTrigger" Visibility="Collapsed" Background="#02FFFFFF" MouseEnter="Edge_MouseEnter" />
+        <!-- ================= Auto-Ausblenden: schmaler Rand-Auslöser ================= -->
+        <Border x:Name="EdgeTrigger" Visibility="Collapsed" Background="#02FFFFFF" Cursor="SizeAll"
+                MouseEnter="Edge_MouseEnter" MouseLeftButtonDown="Edge_MouseLeftButtonDown" />
     </Grid>
 </Window>

@@ -83,6 +83,8 @@ public sealed class RestoreSettings
 public sealed class WidgetSettings
 {
     public WidgetDock Dock { get; set; } = WidgetDock.Right;
+    /// <summary>Lage der Mitte entlang des Rands. 0 = oben bzw. links, 1 = unten bzw. rechts, 0,5 = Mitte.</summary>
+    public double Along { get; set; } = 0.5;
     public WidgetDisplayMode Mode { get; set; } = WidgetDisplayMode.Collapsible;
     public bool AlwaysOnTop { get; set; } = true;
     public int ExpandedWidth { get; set; } = 230;

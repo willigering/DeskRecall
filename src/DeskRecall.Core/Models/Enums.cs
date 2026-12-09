@@ -27,7 +27,7 @@ public enum AppKind { Normal, Browser, Explorer, Uwp, SingleInstance, NativeSess
 
 public enum SaveMode { OnChange, Every30Seconds, Every1Minute, Every5Minutes, ManualOnly }
 
-public enum WidgetDock { Right, Left }
+public enum WidgetDock { Right, Left, Top, Bottom }
 
 public enum WidgetDisplayMode { AlwaysExpanded, Collapsible, AutoHide, TrayOnly }
 

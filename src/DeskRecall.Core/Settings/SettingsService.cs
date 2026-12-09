@@ -1,4 +1,5 @@
-﻿using DeskRecall.Core.Logging;
+﻿using DeskRecall.Core.Geometry;
+using DeskRecall.Core.Logging;
 using DeskRecall.Core.Storage;
 
 namespace DeskRecall.Core.Settings;
@@ -57,6 +58,7 @@ public sealed class SettingsService : ISettingsService
         s.Widget.CollapsedCards ??= new();
         s.Conversion.Normalize();
         s.Backup.HistoryCount = Math.Clamp(s.Backup.HistoryCount, 3, 200);
+        s.Widget.Along = WidgetPlacement.NormalizeAlong(s.Widget.Along);
         s.Widget.ExpandedWidth = WidgetAppearance.ToPixels(WidgetAppearance.FromPixels(s.Widget.ExpandedWidth));
         s.Widget.OpacityPercent = Math.Clamp(s.Widget.OpacityPercent, WidgetAppearance.MinOpacity, WidgetAppearance.MaxOpacity);
         s.Widget.ScalePercent = Math.Clamp(s.Widget.ScalePercent, 80, 140);

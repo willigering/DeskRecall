@@ -98,6 +98,8 @@ jobs:
           Die portable Variante (`DeskControl-*-portable-win-x64.zip`) enthält die Laufzeit und benötigt keine Installation.
           Die kleine Variante (`DeskControl-*-win-x64.zip`) setzt die .NET 10 Desktop Runtime x64 voraus.
 
+          Neu in 2.2: Das Widget lässt sich an allen vier Bildschirmrändern ablegen – rechts, links, oben und unten. Eingeklappt und aufgeklappt können Sie es am Rand entlangziehen. Es bleibt immer am Rand.
+
           Neu in 2.1: Die Datei-Umwandlung aus Convy ist eingebaut (Datei gedrückt halten → Video, Audio, Bild). PDF ist noch nicht enthalten.
           FFmpeg ist nicht enthalten und wird nur auf Wunsch geladen.
 

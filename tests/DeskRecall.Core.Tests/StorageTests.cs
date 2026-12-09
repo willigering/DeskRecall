@@ -305,11 +305,15 @@ public class SettingsServiceTests
     public void Values_are_clamped_to_sane_ranges()
     {
         var s = new AppSettings();
-        s.Widget.ExpandedWidth = 5000; s.Backup.HistoryCount = 0; s.Widget.OpacityPercent = 3;
+        s.Widget.ExpandedWidth = 5000; s.Backup.HistoryCount = 0; s.Widget.OpacityPercent = 3; s.Widget.Along = double.NaN;
         SettingsService.Normalize(s);
         Assert.Equal(260, s.Widget.ExpandedWidth);
         Assert.Equal(3, s.Backup.HistoryCount);
         Assert.Equal(30, s.Widget.OpacityPercent);
+        Assert.Equal(0.5, s.Widget.Along);
+        s.Widget.Along = 4;
+        SettingsService.Normalize(s);
+        Assert.Equal(1, s.Widget.Along);
     }
 
     [Fact]
