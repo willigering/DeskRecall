@@ -44,8 +44,8 @@ Unter **Einstellungen → Umwandeln** stellst du Haltezeit, Speicherort („Nebe
 
 Das Widget sitzt fest am rechten Rand, senkrecht in der Mitte.
 
-- **Logo:** ein Klick lässt nur das Logo stehen. Der nächste Klick zeigt die minimierte Leiste, der folgende klappt das Widget auf. Über „Einklappen“ kommst du direkt in die Leiste; dort verkleinert der erste Logo-Klick auf nur das Logo.
-- **Einklappen:** die Schaltfläche oben rechts oder ein Doppelklick auf die Titelleiste zeigt die Leiste mit den Desktops. Der Pfeil in der Leiste klappt wieder auf.
+- **Ein Klick, eine Stufe.** Verkleinern geht von aufgeklappt zur Leiste und dann zu nur dem Logo. Vergrößern geht vom Logo zur Leiste und dann wieder zum aufgeklappten Widget. Am Logo und am aufgeklappten Widget dreht die Richtung.
+- **Einklappen** und ein Doppelklick auf die Titelleiste machen dieselbe eine Stufe. Der Pfeil in der Leiste auch.
 
 ## Download und vorhandene Profile
 

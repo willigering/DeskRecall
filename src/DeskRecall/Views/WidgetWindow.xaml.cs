@@ -17,7 +17,7 @@ namespace DeskRecall.Views;
 
 /// <summary>
 /// Das Widget sitzt fest am rechten Rand der Arbeitsfläche, senkrecht mittig.
-/// Das Logo schaltet die Größe: nur Logo, dann die minimierte Leiste, dann aufgeklappt.
+/// Jeder Klick auf das Logo geht eine Stufe: aufgeklappt, Leiste, nur Logo, und von dort wieder zurück.
 /// Es nimmt niemals den Fokus (WS_EX_NOACTIVATE + Toolfenster), erscheint nicht in
 /// Alt-Tab/Taskleiste und blendet sich bei Vollbild-Anwendungen aus.
 /// </summary>
@@ -35,8 +35,8 @@ public partial class WidgetWindow : Window
     private IntPtr _hwnd;
     private Presentation _presentation = Presentation.Expanded;
     private Fold _fold = Fold.Open;
-    /// <summary>Die Leiste kam gerade aus dem Nur-Logo-Zustand. Der nächste Logo-Klick klappt dann auf.</summary>
-    private bool _logoReturned;
+    /// <summary>Der nächste Klick verkleinert. Am Logo und am aufgeklappten Widget dreht die Richtung.</summary>
+    private bool _shrinking = true;
     private bool _hiddenForFullscreen;
     private bool _keyboardMode;
     private bool _acrylicActive;
@@ -177,7 +177,11 @@ public partial class WidgetWindow : Window
         StripPanel.Visibility = p == Presentation.Strip ? Visibility.Visible : Visibility.Collapsed;
         LogoPanel.Visibility = p == Presentation.Logo ? Visibility.Visible : Visibility.Collapsed;
         EdgeTrigger.Visibility = p == Presentation.Edge ? Visibility.Visible : Visibility.Collapsed;
-        if (StripLogo is not null) StripLogo.ToolTip = _logoReturned ? "Aufklappen" : "Nur das Logo";
+        var next = NextSizeTip();
+        if (HeaderLogo is not null) HeaderLogo.ToolTip = next;
+        if (StripLogo is not null) StripLogo.ToolTip = next;
+        if (LogoPanel is not null) LogoPanel.ToolTip = next;
+        if (StripExpand is not null) StripExpand.ToolTip = next;
         _vm.IsExpanded = p == Presentation.Expanded;
         if (p == Presentation.Edge && _hwnd != IntPtr.Zero) DisableAcrylic(_hwnd);
         else if (_hwnd != IntPtr.Zero && _settings.Current.Widget.Acrylic && !_acrylicActive) ApplyBackground();
@@ -406,12 +410,12 @@ public partial class WidgetWindow : Window
         if (mode == WidgetDisplayMode.TrayOnly)
         {
             if (IsVisible) { _trayShown = false; Hide(); }
-            else { _trayShown = true; _fold = Fold.Open; _logoReturned = false; ShowWidget(); ApplyPresentation(Presentation.Expanded); }
+            else { _trayShown = true; _fold = Fold.Open; _shrinking = true; ShowWidget(); ApplyPresentation(Presentation.Expanded); }
             return;
         }
         if (!IsVisible) { ShowWidget(); return; }
-        if (_presentation != Presentation.Expanded) { _fold = Fold.Open; _logoReturned = false; ApplyPresentation(Presentation.Expanded); }
-        else if (mode == WidgetDisplayMode.Collapsible) { _fold = Fold.Minimized; _logoReturned = false; ApplyPresentation(Presentation.Strip); }
+        if (_presentation != Presentation.Expanded) { _fold = Fold.Open; _shrinking = true; ApplyPresentation(Presentation.Expanded); }
+        else if (mode == WidgetDisplayMode.Collapsible) StepSize();
     }
 
     private bool IsAnyPopupOpen() => _vm.IsHistoryOpen || ProfileCombo.IsDropDownOpen || _menuOpen || _keyboardMode || DragActive;
@@ -426,47 +430,37 @@ public partial class WidgetWindow : Window
     {
         var mode = _settings.Current.Widget.Mode;
         if (mode == WidgetDisplayMode.TrayOnly) { _trayShown = false; Hide(); return; }
-        if (mode == WidgetDisplayMode.AutoHide) { _fold = Fold.Open; _logoReturned = false; ApplyPresentation(Presentation.Edge); return; }
-        _fold = Fold.Minimized;
-        _logoReturned = false;
-        ApplyPresentation(Presentation.Strip);
+        if (mode == WidgetDisplayMode.AutoHide) { _fold = Fold.Open; _shrinking = true; ApplyPresentation(Presentation.Edge); return; }
+        StepSize();
     }
 
-    private void Expand_Click(object sender, RoutedEventArgs e)
-    {
-        _fold = Fold.Open;
-        _logoReturned = false;
-        ApplyPresentation(Presentation.Expanded);
-    }
+    private void Expand_Click(object sender, RoutedEventArgs e) => StepSize();
 
-    /// <summary>
-    /// Aufgeklappt oder frisch minimiert: nur das Logo.
-    /// Nur das Logo: zurück zur Leiste.
-    /// Leiste direkt danach: aufgeklappt.
-    /// </summary>
-    private void Logo_Click(object sender, MouseButtonEventArgs e)
+    /// <summary>Eine Stufe: aufgeklappt → Leiste → nur Logo, danach nur Logo → Leiste → aufgeklappt.</summary>
+    private void StepSize()
     {
-        switch (_presentation)
+        if (_shrinking)
         {
-            case Presentation.Expanded:
-                _fold = Fold.Logo;
-                _logoReturned = false;
-                break;
-            case Presentation.Logo:
-                _fold = Fold.Minimized;
-                _logoReturned = true;
-                break;
-            default:
-                if (_logoReturned)
-                {
-                    _fold = Fold.Open;
-                    _logoReturned = false;
-                }
-                else
-                    _fold = Fold.Logo;
-                break;
+            _fold = _fold == Fold.Open ? Fold.Minimized : Fold.Logo;
+            if (_fold == Fold.Logo) _shrinking = false;
+        }
+        else
+        {
+            _fold = _fold == Fold.Logo ? Fold.Minimized : Fold.Open;
+            if (_fold == Fold.Open) _shrinking = true;
         }
         ApplyPresentation(ResolvePresentation());
+    }
+
+    private string NextSizeTip()
+    {
+        if (_shrinking) return _fold == Fold.Open ? "Minimieren" : "Nur das Logo";
+        return _fold == Fold.Logo ? "Leiste" : "Aufklappen";
+    }
+
+    private void Logo_Click(object sender, MouseButtonEventArgs e)
+    {
+        StepSize();
         e.Handled = true;
     }
 
@@ -497,7 +491,7 @@ public partial class WidgetWindow : Window
 
     private void Edge_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (_settings.Current.Widget.Mode == WidgetDisplayMode.AutoHide) { _fold = Fold.Open; ApplyPresentation(Presentation.Expanded); }
+        if (_settings.Current.Widget.Mode == WidgetDisplayMode.AutoHide) { _fold = Fold.Open; _shrinking = true; ApplyPresentation(Presentation.Expanded); }
     }
 
 
