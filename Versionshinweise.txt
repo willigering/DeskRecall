@@ -1,0 +1,10 @@
+Desk Control 2.2.1 (lokaler Stand, Build 12)
+
+Das Widget sitzt fest am rechten Rand, senkrecht in der Mitte. Ziehen an andere Ränder ist entfernt.
+
+Logo-Klick:
+- aufgeklappt oder über Einklappen in der Leiste: nur das Logo bleibt
+- Klick auf das Logo: minimierte Leiste
+- nächster Klick auf das Logo: wieder aufgeklappt
+
+Der Pfeil in der Leiste und die Schaltfläche Einklappen bleiben.

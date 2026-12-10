@@ -6,7 +6,6 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using DeskRecall.Core.Abstractions;
 using DeskRecall.Core.Apps;
-using DeskRecall.Core.Geometry;
 using DeskRecall.Core.Logging;
 using DeskRecall.Core.Models;
 using DeskRecall.Core.Profiles;
@@ -76,12 +75,6 @@ public sealed class SettingsViewModel : ObservableObject
         RemoveExcludedTitleCommand = new RelayCommand(p => { if (p is string s) { ExcludedTitles.Remove(s); S.Exclusions.TitleContains = ExcludedTitles.ToList(); Commit(); } });
         ReinitDesktopsCommand = new AsyncRelayCommand(async () => { await Task.Run(_vd.Reinitialize); OnPropertyChanged(nameof(DesktopBackend)); OnPropertyChanged(nameof(DesktopList)); Diagnostics.Refresh(); });
         RefreshMonitorsCommand = new RelayCommand(() => { (_monitors as MonitorManager)?.Invalidate(); OnPropertyChanged(nameof(MonitorList)); });
-        var ui = Dispatcher.CurrentDispatcher;
-        _settings.Changed += _ =>
-        {
-            if (ui.CheckAccess()) OnPropertyChanged(nameof(Dock));
-            else ui.BeginInvoke(() => OnPropertyChanged(nameof(Dock)));
-        };
     }
 
     private readonly AppController _controller;
@@ -147,13 +140,6 @@ public sealed class SettingsViewModel : ObservableObject
 
     // ---------------------------------------------------------------- Optionen für Auswahllisten
 
-    public List<Option<WidgetDock>> DockOptions { get; } = new()
-    {
-        new(WidgetDock.Right, "Rechts"),
-        new(WidgetDock.Left, "Links"),
-        new(WidgetDock.Top, "Oben"),
-        new(WidgetDock.Bottom, "Unten"),
-    };
     public List<Option<WidgetDisplayMode>> ModeOptions { get; } = new()
     {
         new(WidgetDisplayMode.Collapsible, "Ausklappbar"),
@@ -192,17 +178,6 @@ public sealed class SettingsViewModel : ObservableObject
     public bool AssignNewWindows { get => S.General.AssignNewWindows; set { S.General.AssignNewWindows = value; Commit(); } }
     public bool ShowTrayIcon { get => S.General.ShowTrayIcon; set { S.General.ShowTrayIcon = value; Commit(); } }
 
-    public WidgetDock Dock
-    {
-        get => S.Widget.Dock;
-        set
-        {
-            if (S.Widget.Dock == value) return;
-            S.Widget.Dock = value;
-            S.Widget.Along = WidgetPlacement.DefaultAlong;
-            Commit();
-        }
-    }
     public WidgetDisplayMode DisplayMode { get => S.Widget.Mode; set { S.Widget.Mode = value; Commit(); } }
     public WidgetWidthPreset WidthPreset
     {

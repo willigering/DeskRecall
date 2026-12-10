@@ -16,14 +16,17 @@ using static DeskRecall.Services.UiNative;
 namespace DeskRecall.Views;
 
 /// <summary>
-/// Das Widget am Bildschirmrand. Es lässt sich an allen vier Rändern entlangziehen,
-/// eingeklappt und aufgeklappt, und bleibt dabei am Rand. Es nimmt niemals den Fokus
-/// (WS_EX_NOACTIVATE + Toolfenster), erscheint nicht in Alt-Tab/Taskleiste und blendet
-/// sich bei Vollbild-Anwendungen aus.
+/// Das Widget sitzt fest am rechten Rand der Arbeitsfläche, senkrecht mittig.
+/// Das Logo schaltet die Größe: nur Logo, dann die minimierte Leiste, dann aufgeklappt.
+/// Es nimmt niemals den Fokus (WS_EX_NOACTIVATE + Toolfenster), erscheint nicht in
+/// Alt-Tab/Taskleiste und blendet sich bei Vollbild-Anwendungen aus.
 /// </summary>
 public partial class WidgetWindow : Window
 {
-    private enum Presentation { Expanded, Strip, Edge }
+    private enum Presentation { Expanded, Strip, Logo, Edge }
+
+    /// <summary>Größe, die ein Klick auf das Logo durchläuft.</summary>
+    private enum Fold { Open, Minimized, Logo }
 
     private readonly WidgetViewModel _vm;
     private readonly AppController _controller;
@@ -31,7 +34,9 @@ public partial class WidgetWindow : Window
     private readonly DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromMilliseconds(650) };
     private IntPtr _hwnd;
     private Presentation _presentation = Presentation.Expanded;
-    private bool _userCollapsed;
+    private Fold _fold = Fold.Open;
+    /// <summary>Die Leiste kam gerade aus dem Nur-Logo-Zustand. Der nächste Logo-Klick klappt dann auf.</summary>
+    private bool _logoReturned;
     private bool _hiddenForFullscreen;
     private bool _keyboardMode;
     private bool _acrylicActive;
@@ -42,13 +47,6 @@ public partial class WidgetWindow : Window
     private bool _appliedAcrylicWanted;
     private uint _appliedTint;
     private bool _sizeInitialized;
-    private bool _dragArmed;
-    private bool _dragging;
-    private Point _dragGrab;
-    private double _pressLeft, _pressTop;
-    private Point _pressScreen;
-    private WidgetDock? _dragDock;
-    private double? _dragAlong;
     private bool _stripHorizontal;
 
     public event Action? SettingsRequested;
@@ -117,18 +115,21 @@ public partial class WidgetWindow : Window
         Topmost = w.AlwaysOnTop;
         var scale = Math.Clamp(w.ScalePercent, 75, 150) / 100.0;
         RootScale.ScaleX = RootScale.ScaleY = scale;
-        UpdateExpandGlyph(w.Dock);
+        UpdateExpandGlyph();
         CollapseButton.Visibility = w.Mode == WidgetDisplayMode.AlwaysExpanded ? Visibility.Collapsed : Visibility.Visible;
         CollapseButton.ToolTip = w.Mode == WidgetDisplayMode.TrayOnly ? "Ausblenden (Infobereich)" : "Einklappen";
         ApplyBackground();
-        var target = w.Mode switch
-        {
-            WidgetDisplayMode.AlwaysExpanded => Presentation.Expanded,
-            WidgetDisplayMode.AutoHide => IsMouseOver ? Presentation.Expanded : Presentation.Edge,
-            WidgetDisplayMode.Collapsible => _userCollapsed ? Presentation.Strip : Presentation.Expanded,
-            _ => Presentation.Expanded,
-        };
-        ApplyPresentation(target);
+        ApplyPresentation(ResolvePresentation());
+    }
+
+    /// <summary>Logo und Leiste behalten Vorrang. Automatisches Ausblenden gilt nur für das aufgeklappte Widget.</summary>
+    private Presentation ResolvePresentation()
+    {
+        if (_fold == Fold.Logo) return Presentation.Logo;
+        if (_fold == Fold.Minimized) return Presentation.Strip;
+        var mode = _settings.Current.Widget.Mode;
+        if (mode == WidgetDisplayMode.AutoHide && !IsMouseOver && !IsAnyPopupOpen()) return Presentation.Edge;
+        return Presentation.Expanded;
     }
 
     public void PreviewAppearance()
@@ -163,6 +164,7 @@ public partial class WidgetWindow : Window
             brush.Freeze();
             ExpandedPanel.Background = brush;
             StripPanel.Background = brush;
+            LogoPanel.Background = brush;
             _appliedOpacity = w.OpacityPercent;
         }
         // Region nur bei Größenwechsel – nicht bei jedem Transparenz-Tick.
@@ -173,7 +175,9 @@ public partial class WidgetWindow : Window
         _presentation = p;
         ExpandedPanel.Visibility = p == Presentation.Expanded ? Visibility.Visible : Visibility.Collapsed;
         StripPanel.Visibility = p == Presentation.Strip ? Visibility.Visible : Visibility.Collapsed;
+        LogoPanel.Visibility = p == Presentation.Logo ? Visibility.Visible : Visibility.Collapsed;
         EdgeTrigger.Visibility = p == Presentation.Edge ? Visibility.Visible : Visibility.Collapsed;
+        if (StripLogo is not null) StripLogo.ToolTip = _logoReturned ? "Aufklappen" : "Nur das Logo";
         _vm.IsExpanded = p == Presentation.Expanded;
         if (p == Presentation.Edge && _hwnd != IntPtr.Zero) DisableAcrylic(_hwnd);
         else if (_hwnd != IntPtr.Zero && _settings.Current.Widget.Acrylic && !_acrylicActive) ApplyBackground();
@@ -186,32 +190,27 @@ public partial class WidgetWindow : Window
     private const double EdgeThickness = 4;
     private const double EdgeSpan = 156;
     private const double EdgeMargin = 8;
-    private const double DragSlop = 5;
+    private const double LogoBox = 40;
     private bool _heightUpdateQueued;
 
-    /// <summary>Setzt das Widget an den gespeicherten Rand und an die gespeicherte Stelle entlang dieses Rands.</summary>
-    public void PositionWindow()
-    {
-        if (_dragging) return;
-        var widget = _settings.Current.Widget;
-        LayoutAt(widget.Dock, widget.Along, GetWorkArea(), allowAnimation: true);
-    }
+    /// <summary>Setzt das Widget fest an den rechten Rand, senkrecht in die Mitte.</summary>
+    public void PositionWindow() => LayoutAt(GetWorkArea(), allowAnimation: true);
 
-    private void LayoutAt(WidgetDock dock, double along, Rect work, bool allowAnimation)
+    private void LayoutAt(Rect work, bool allowAnimation)
     {
         var widget = _settings.Current.Widget;
-        OrientStrip(dock);
-        var (width, height) = SizeFor(dock, work);
+        OrientStrip(WidgetDock.Right);
+        var (width, height) = SizeFor(work);
         var margin = _presentation == Presentation.Edge ? 0 : EdgeMargin;
-        var slot = WidgetPlacement.Place(ToWork(work), dock, along, width, height, margin);
-        UpdateExpandGlyph(dock);
+        var slot = WidgetPlacement.Place(ToWork(work), WidgetDock.Right, WidgetPlacement.DefaultAlong, width, height, margin);
+        UpdateExpandGlyph();
         var animate = allowAnimation && widget.Animations && _sizeInitialized && _presentation == Presentation.Expanded
                       && (Math.Abs(Width - width) > 0.5 || Math.Abs(Left - slot.Left) > 0.5 || Math.Abs(Top - slot.Top) > 0.5);
         ApplyBounds(width, height, slot.Left, slot.Top, animate);
         _sizeInitialized = true;
     }
 
-    private (double Width, double Height) SizeFor(WidgetDock dock, Rect work)
+    private (double Width, double Height) SizeFor(Rect work)
     {
         var widget = _settings.Current.Widget;
         var scale = RootScale.ScaleX <= 0 ? 1 : RootScale.ScaleX;
@@ -219,8 +218,9 @@ public partial class WidgetWindow : Window
         return _presentation switch
         {
             Presentation.Expanded => (Math.Clamp(widget.ExpandedWidth, 180, 420) * scale, ExpandedTargetHeight(maxHeight)),
-            Presentation.Strip => MeasureStrip(dock, scale, Math.Max(44, WidgetPlacement.IsVertical(dock) ? work.Height : work.Width)),
-            _ => WidgetPlacement.IsVertical(dock) ? (EdgeThickness, EdgeSpan * scale) : (EdgeSpan * scale, EdgeThickness),
+            Presentation.Strip => MeasureStrip(scale, Math.Max(44, work.Height)),
+            Presentation.Logo => (LogoBox * scale, LogoBox * scale),
+            _ => (EdgeThickness, EdgeSpan * scale),
         };
     }
 
@@ -242,16 +242,7 @@ public partial class WidgetWindow : Window
         UpdateRegion();
     }
 
-    private void UpdateExpandGlyph(WidgetDock dock)
-    {
-        ExpandGlyph.Text = dock switch
-        {
-            WidgetDock.Right => "\uE76B",
-            WidgetDock.Left => "\uE76C",
-            WidgetDock.Top => "\uE70D",
-            _ => "\uE70E",
-        };
-    }
+    private void UpdateExpandGlyph() => ExpandGlyph.Text = "\uE76B";
 
     /// <summary>Senkrechte Leiste links und rechts, waagerechte Leiste oben und unten.</summary>
     private void OrientStrip(WidgetDock dock)
@@ -286,16 +277,15 @@ public partial class WidgetWindow : Window
 
     private void QueueHeightUpdate()
     {
-        if (_heightUpdateQueued || _dragging || _presentation != Presentation.Expanded) return;
+        if (_heightUpdateQueued || _presentation != Presentation.Expanded) return;
         _heightUpdateQueued = true;
         Dispatcher.BeginInvoke(() =>
         {
             _heightUpdateQueued = false;
-            if (_dragging || _presentation != Presentation.Expanded || _hwnd == IntPtr.Zero || !IsVisible) return;
+            if (_presentation != Presentation.Expanded || _hwnd == IntPtr.Zero || !IsVisible) return;
             var work = GetWorkArea();
-            var widget = _settings.Current.Widget;
             var height = ExpandedTargetHeight(MaxBandHeight(work));
-            var slot = WidgetPlacement.Place(ToWork(work), widget.Dock, widget.Along, Width, height, EdgeMargin);
+            var slot = WidgetPlacement.Place(ToWork(work), WidgetDock.Right, WidgetPlacement.DefaultAlong, Width, height, EdgeMargin);
             if (Math.Abs(Height - height) < 0.75 && Math.Abs(Top - slot.Top) < 0.75 && Math.Abs(Left - slot.Left) < 0.75) return;
             BeginAnimation(HeightProperty, null);
             BeginAnimation(TopProperty, null);
@@ -325,16 +315,10 @@ public partial class WidgetWindow : Window
         Run(TopProperty, top, UpdateRegion);
     }
 
-    private (double Width, double Height) MeasureStrip(WidgetDock dock, double scale, double maxAlong)
+    private (double Width, double Height) MeasureStrip(double scale, double maxAlong)
     {
-        OrientStrip(dock);
+        OrientStrip(WidgetDock.Right);
         StripPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var horizontal = !WidgetPlacement.IsVertical(dock);
-        if (horizontal)
-        {
-            var width = Math.Min(Math.Max(120, StripPanel.DesiredSize.Width * scale + 4), maxAlong);
-            return (width, 44 * scale);
-        }
         var height = Math.Min(Math.Max(160, StripPanel.DesiredSize.Height * scale + 4), maxAlong);
         return (44 * scale, height);
     }
@@ -387,8 +371,6 @@ public partial class WidgetWindow : Window
 
     [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool redraw);
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr SetCapture(IntPtr hWnd);
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ReleaseCapture();
 
     private void UpdateStatusDot()
     {
@@ -424,12 +406,12 @@ public partial class WidgetWindow : Window
         if (mode == WidgetDisplayMode.TrayOnly)
         {
             if (IsVisible) { _trayShown = false; Hide(); }
-            else { _trayShown = true; ShowWidget(); ApplyPresentation(Presentation.Expanded); }
+            else { _trayShown = true; _fold = Fold.Open; _logoReturned = false; ShowWidget(); ApplyPresentation(Presentation.Expanded); }
             return;
         }
         if (!IsVisible) { ShowWidget(); return; }
-        if (_presentation != Presentation.Expanded) { _userCollapsed = false; ApplyPresentation(Presentation.Expanded); }
-        else if (mode == WidgetDisplayMode.Collapsible) { _userCollapsed = true; ApplyPresentation(Presentation.Strip); }
+        if (_presentation != Presentation.Expanded) { _fold = Fold.Open; _logoReturned = false; ApplyPresentation(Presentation.Expanded); }
+        else if (mode == WidgetDisplayMode.Collapsible) { _fold = Fold.Minimized; _logoReturned = false; ApplyPresentation(Presentation.Strip); }
     }
 
     private bool IsAnyPopupOpen() => _vm.IsHistoryOpen || ProfileCombo.IsDropDownOpen || _menuOpen || _keyboardMode || DragActive;
@@ -444,169 +426,57 @@ public partial class WidgetWindow : Window
     {
         var mode = _settings.Current.Widget.Mode;
         if (mode == WidgetDisplayMode.TrayOnly) { _trayShown = false; Hide(); return; }
-        if (mode == WidgetDisplayMode.AutoHide) { ApplyPresentation(Presentation.Edge); return; }
-        _userCollapsed = true;
+        if (mode == WidgetDisplayMode.AutoHide) { _fold = Fold.Open; _logoReturned = false; ApplyPresentation(Presentation.Edge); return; }
+        _fold = Fold.Minimized;
+        _logoReturned = false;
         ApplyPresentation(Presentation.Strip);
     }
 
     private void Expand_Click(object sender, RoutedEventArgs e)
     {
-        _userCollapsed = false;
+        _fold = Fold.Open;
+        _logoReturned = false;
         ApplyPresentation(Presentation.Expanded);
     }
 
-    private void Expand_Click(object sender, MouseButtonEventArgs e) => Expand_Click(sender, (RoutedEventArgs)e);
+    /// <summary>
+    /// Aufgeklappt oder frisch minimiert: nur das Logo.
+    /// Nur das Logo: zurück zur Leiste.
+    /// Leiste direkt danach: aufgeklappt.
+    /// </summary>
+    private void Logo_Click(object sender, MouseButtonEventArgs e)
+    {
+        switch (_presentation)
+        {
+            case Presentation.Expanded:
+                _fold = Fold.Logo;
+                _logoReturned = false;
+                break;
+            case Presentation.Logo:
+                _fold = Fold.Minimized;
+                _logoReturned = true;
+                break;
+            default:
+                if (_logoReturned)
+                {
+                    _fold = Fold.Open;
+                    _logoReturned = false;
+                }
+                else
+                    _fold = Fold.Logo;
+                break;
+        }
+        ApplyPresentation(ResolvePresentation());
+        e.Handled = true;
+    }
+
+    private void Logo_PreviewDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount == 2 && _settings.Current.Widget.Mode == WidgetDisplayMode.Collapsible)
-        {
-            EndDrag(commit: false);
-            Collapse_Click(sender, e);
-            return;
-        }
+        if (e.ClickCount != 2 || _settings.Current.Widget.Mode != WidgetDisplayMode.Collapsible) return;
         if (IsInteractiveControl(e.OriginalSource as DependencyObject)) return;
-        ArmDrag(e);
-    }
-
-    private void Strip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (IsInteractiveControl(e.OriginalSource as DependencyObject)) return;
-        ArmDrag(e);
-    }
-
-    private void Edge_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => ArmDrag(e);
-
-    private void ArmDrag(MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton != MouseButton.Left) return;
-        _dragArmed = true;
-        _dragging = false;
-        _dragDock = null;
-        _dragAlong = null;
-        _dragGrab = e.GetPosition(this);
-        _pressLeft = Left;
-        _pressTop = Top;
-        try { _pressScreen = PointToScreen(_dragGrab); }
-        catch { _pressScreen = new Point(_pressLeft + _dragGrab.X, _pressTop + _dragGrab.Y); }
-    }
-
-    protected override void OnPreviewMouseMove(MouseEventArgs e)
-    {
-        base.OnPreviewMouseMove(e);
-        if (!_dragArmed) return;
-        if (e.LeftButton != MouseButtonState.Pressed)
-        {
-            EndDrag(commit: _dragging);
-            return;
-        }
-        Point screen;
-        try { screen = PointToScreen(e.GetPosition(this)); }
-        catch { return; }
-        var dpi = DpiScale();
-        var dx = (screen.X - _pressScreen.X) / dpi;
-        var dy = (screen.Y - _pressScreen.Y) / dpi;
-        if (!_dragging)
-        {
-            if (dx * dx + dy * dy < DragSlop * DragSlop) return;
-            _dragging = true;
-            _hideTimer.Stop();
-            FreezeLayout();
-            if (!CaptureMouse() && _hwnd != IntPtr.Zero) SetCapture(_hwnd);
-            Cursor = Cursors.SizeAll;
-        }
-
-        var cursorX = _pressLeft + _dragGrab.X + dx;
-        var cursorY = _pressTop + _dragGrab.Y + dy;
-        GetCursorPos(out var physical);
-        var work = GetWorkArea(physical);
-        var current = _dragDock ?? _settings.Current.Widget.Dock;
-        var grabX = Math.Clamp(_dragGrab.X, 0, Math.Max(0, Width));
-        var grabY = Math.Clamp(_dragGrab.Y, 0, Math.Max(0, Height));
-        var desiredLeft = cursorX - grabX;
-        var desiredTop = cursorY - grabY;
-        // Seite nur am Zeiger festmachen. Die Widget-Größe dreht sich mit der Kante,
-        // und ein Rechteck in der Ecke läge abwechselnd an beiden Rändern.
-        var edge = WidgetPlacement.NearestEdge(ToWork(work), cursorX, cursorY, current);
-        var (width, height) = SizeFor(edge, work);
-        if (Math.Abs(Width - width) > 0.5 || Math.Abs(Height - height) > 0.5)
-        {
-            Width = width;
-            Height = height;
-            grabX = Math.Clamp(_dragGrab.X, 0, Math.Max(0, width));
-            grabY = Math.Clamp(_dragGrab.Y, 0, Math.Max(0, height));
-            desiredLeft = cursorX - grabX;
-            desiredTop = cursorY - grabY;
-        }
-        var along = WidgetPlacement.AlongFromCenter(ToWork(work), edge, desiredLeft + width / 2, desiredTop + height / 2);
-        var margin = _presentation == Presentation.Edge ? 0 : EdgeMargin;
-        var slot = WidgetPlacement.Place(ToWork(work), edge, along, width, height, margin);
-        _dragDock = edge;
-        _dragAlong = along;
-        UpdateExpandGlyph(edge);
-        ApplyBounds(width, height, slot.Left, slot.Top, animate: false);
-    }
-
-    protected override void OnPreviewMouseLeftButtonUp(MouseButtonEventArgs e)
-    {
-        base.OnPreviewMouseLeftButtonUp(e);
-        if (!_dragArmed) return;
-        var moved = _dragging;
-        EndDrag(commit: moved);
-        if (moved) e.Handled = true;
-    }
-
-    protected override void OnLostMouseCapture(MouseEventArgs e)
-    {
-        base.OnLostMouseCapture(e);
-        if (_dragging) EndDrag(commit: true);
-    }
-
-    private void EndDrag(bool commit)
-    {
-        if (!_dragArmed && !_dragging) return;
-        var dock = _dragDock;
-        var along = _dragAlong;
-        var moved = _dragging;
-        _dragArmed = false;
-        _dragging = false;
-        _dragDock = null;
-        _dragAlong = null;
-        Cursor = null;
-        if (moved)
-        {
-            if (IsMouseCaptured) ReleaseMouseCapture();
-            ReleaseCapture();
-        }
-        if (!commit || !moved || dock is not WidgetDock edge || along is not double offset) return;
-        _settings.Update(s =>
-        {
-            s.Widget.Dock = edge;
-            s.Widget.Along = offset;
-        });
-    }
-
-    private void FreezeLayout()
-    {
-        var left = Left;
-        var top = Top;
-        var width = Width;
-        var height = Height;
-        BeginAnimation(LeftProperty, null);
-        BeginAnimation(TopProperty, null);
-        BeginAnimation(WidthProperty, null);
-        BeginAnimation(HeightProperty, null);
-        Left = left;
-        Top = top;
-        Width = width;
-        Height = height;
-    }
-
-    private double DpiScale()
-    {
-        if (_hwnd == IntPtr.Zero) return 1;
-        var dpi = GetDpiForWindow(_hwnd) / 96.0;
-        return dpi <= 0 ? 1 : dpi;
+        Collapse_Click(sender, e);
     }
 
     private static bool IsInteractiveControl(DependencyObject? source)
@@ -622,14 +492,12 @@ public partial class WidgetWindow : Window
 
     private void Panel_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (_dragging || _dragArmed) return;
         if (_settings.Current.Widget.Mode == WidgetDisplayMode.AutoHide && _presentation == Presentation.Expanded) _hideTimer.Start();
     }
 
     private void Edge_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (_dragging || _dragArmed) return;
-        if (_settings.Current.Widget.Mode == WidgetDisplayMode.AutoHide) ApplyPresentation(Presentation.Expanded);
+        if (_settings.Current.Widget.Mode == WidgetDisplayMode.AutoHide) { _fold = Fold.Open; ApplyPresentation(Presentation.Expanded); }
     }
 
 

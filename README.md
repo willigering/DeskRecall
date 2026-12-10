@@ -40,15 +40,12 @@ Unter **Einstellungen → Umwandeln** stellst du Haltezeit, Speicherort („Nebe
 
 ![Umwandeln-Menü](docs/screenshots/01-umwandeln-audio.png)
 
-## Widget verschieben
+## Widget
 
-Das Widget sitzt immer am Bildschirmrand. Sie können es rechts, links, oben oder unten ablegen.
+Das Widget sitzt fest am rechten Rand, senkrecht in der Mitte.
 
-- **Aufgeklappt:** die Titelleiste ziehen. Ein Doppelklick klappt ein.
-- **Eingeklappt:** die Leiste ziehen. Ein Klick auf das Logo oder den Pfeil klappt wieder auf.
-- Ziehen Sie über eine Ecke hinaus, wechselt das Widget auf den benachbarten Rand. Oben und unten liegt die eingeklappte Leiste waagerecht.
-
-Dieselbe Stelle gilt für beide Zustände und bleibt gespeichert. Unter **Einstellungen → Allgemein → Position** können Sie den Rand auch direkt wählen.
+- **Logo:** ein Klick lässt nur das Logo stehen. Der nächste Klick zeigt die minimierte Leiste, der folgende klappt das Widget auf. Über „Einklappen“ kommst du direkt in die Leiste; dort verkleinert der erste Logo-Klick auf nur das Logo.
+- **Einklappen:** die Schaltfläche oben rechts oder ein Doppelklick auf die Titelleiste zeigt die Leiste mit den Desktops. Der Pfeil in der Leiste klappt wieder auf.
 
 ## Download und vorhandene Profile
 

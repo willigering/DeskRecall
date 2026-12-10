@@ -305,15 +305,17 @@
                 </Grid.RowDefinitions>
 
                 <!-- Kopfzeile -->
-                <Grid Grid.Row="0" Margin="2,0,0,10" Background="Transparent" Cursor="SizeAll"
-                      ToolTip="Ziehen, um das Widget am Bildschirmrand zu verschieben. Doppelklick klappt ein."
+                <Grid Grid.Row="0" Margin="2,0,0,10" Background="Transparent"
+                      ToolTip="Doppelklick klappt ein."
                       MouseLeftButtonDown="Header_MouseLeftButtonDown">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Image Source="{StaticResource LogoImage}" Width="20" Height="20" VerticalAlignment="Center" />
+                    <Image x:Name="HeaderLogo" Source="{StaticResource LogoImage}" Width="20" Height="20" VerticalAlignment="Center"
+                           Cursor="Hand" ToolTip="Nur das Logo"
+                           MouseLeftButtonDown="Logo_PreviewDown" MouseLeftButtonUp="Logo_Click" />
                     <TextBlock Grid.Column="1" Text="Desk Control" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <Button Style="{StaticResource IconButton}" Content="&#xE713;" ToolTip="Einstellungen" Click="Settings_Click" />
@@ -492,10 +494,9 @@
         <!-- ================= Eingeklappte Leiste (≈40 px) ================= -->
         <Border x:Name="StripPanel" Visibility="Collapsed" Width="44" CornerRadius="12" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
                 Background="#D91E1B26" Padding="0,10" VerticalAlignment="Center" HorizontalAlignment="Center"
-                Cursor="SizeAll" ToolTip="Ziehen, um die Leiste am Bildschirmrand zu verschieben"
-                MouseEnter="Panel_MouseEnter" MouseLeave="Panel_MouseLeave" MouseLeftButtonDown="Strip_MouseLeftButtonDown">
+                MouseEnter="Panel_MouseEnter" MouseLeave="Panel_MouseLeave">
             <StackPanel x:Name="StripStack" HorizontalAlignment="Center">
-                <Image x:Name="StripLogo" Source="{StaticResource LogoImage}" Width="20" Height="20" Margin="0,0,0,8" Cursor="Hand" MouseLeftButtonUp="Expand_Click" ToolTip="Desk Control öffnen" />
+                <Image x:Name="StripLogo" Source="{StaticResource LogoImage}" Width="20" Height="20" Margin="0,0,0,8" Cursor="Hand" MouseLeftButtonUp="Logo_Click" ToolTip="Nur das Logo" />
                 <Ellipse x:Name="StripDot" Width="7" Height="7" Fill="{StaticResource GreenBrush}" Margin="0,0,0,8" HorizontalAlignment="Center" ToolTip="{Binding StatusText}" />
                 <ItemsControl x:Name="StripChips" ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
                 <Button x:Name="StripAdd" Style="{StaticResource IconButton}" Content="&#xE710;" Margin="0,6,0,0" Command="{Binding AddDesktopCommand}" ToolTip="Neuer Desktop" />
@@ -505,8 +506,15 @@
             </StackPanel>
         </Border>
 
+        <!-- ================= Nur das Logo ================= -->
+        <Border x:Name="LogoPanel" Visibility="Collapsed" Width="40" Height="40" CornerRadius="12" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                Background="#D91E1B26" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand" ToolTip="Minimieren"
+                MouseEnter="Panel_MouseEnter" MouseLeave="Panel_MouseLeave" MouseLeftButtonUp="Logo_Click">
+            <Image Source="{StaticResource LogoImage}" Width="22" Height="22" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+
         <!-- ================= Auto-Ausblenden: schmaler Rand-Auslöser ================= -->
-        <Border x:Name="EdgeTrigger" Visibility="Collapsed" Background="#02FFFFFF" Cursor="SizeAll"
-                MouseEnter="Edge_MouseEnter" MouseLeftButtonDown="Edge_MouseLeftButtonDown" />
+        <Border x:Name="EdgeTrigger" Visibility="Collapsed" Background="#02FFFFFF"
+                MouseEnter="Edge_MouseEnter" />
     </Grid>
 </Window>
