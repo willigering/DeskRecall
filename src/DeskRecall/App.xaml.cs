@@ -141,7 +141,7 @@ public partial class App : Application
     {
         _tray?.SetVisible(s.General.ShowTrayIcon || s.Widget.EffectiveMode == WidgetDisplayMode.TrayOnly);
         if (_widget is null) return;
-        SyncTaskbarButton(s.Widget.Placement == WidgetPlacement.Taskbar);
+        SyncTaskbarButton(s.Widget.Placement == WidgetHome.Taskbar);
         if (s.Widget.EffectiveMode == WidgetDisplayMode.TrayOnly) { if (_widget.IsVisible) { } }
         else if (!_widget.IsVisible && !(_controller?.IsFullscreen ?? false)) _widget.ShowWidget();
     }

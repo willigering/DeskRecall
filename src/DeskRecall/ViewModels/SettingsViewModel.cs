@@ -147,10 +147,10 @@ public sealed class SettingsViewModel : ObservableObject
         new(WidgetDisplayMode.AutoHide, "Automatisch ausblenden"),
         new(WidgetDisplayMode.TrayOnly, "Nur im Infobereich"),
     };
-    public List<Option<WidgetPlacement>> PlacementOptions { get; } = new()
+    public List<Option<WidgetHome>> PlacementOptions { get; } = new()
     {
-        new(WidgetPlacement.Taskbar, "Knopf in der Taskleiste"),
-        new(WidgetPlacement.Floating, "Widget am Rand"),
+        new(WidgetHome.Taskbar, "Knopf in der Taskleiste"),
+        new(WidgetHome.Floating, "Widget am Rand"),
     };
     public List<Option<FullscreenBehavior>> FullscreenOptions { get; } = new() { new(FullscreenBehavior.AutoHide, "Ausblenden"), new(FullscreenBehavior.KeepVisible, "Sichtbar lassen") };
     public List<Option<SaveMode>> SaveModeOptions { get; } = new()
@@ -183,8 +183,8 @@ public sealed class SettingsViewModel : ObservableObject
     public bool AssignNewWindows { get => S.General.AssignNewWindows; set { S.General.AssignNewWindows = value; Commit(); } }
     public bool ShowTrayIcon { get => S.General.ShowTrayIcon; set { S.General.ShowTrayIcon = value; Commit(); } }
 
-    public WidgetPlacement Placement { get => S.Widget.Placement; set { S.Widget.Placement = value; OnPropertyChanged(nameof(IsFloating)); Commit(); } }
-    public bool IsFloating => S.Widget.Placement == WidgetPlacement.Floating;
+    public WidgetHome Placement { get => S.Widget.Placement; set { S.Widget.Placement = value; OnPropertyChanged(nameof(IsFloating)); Commit(); } }
+    public bool IsFloating => S.Widget.Placement == WidgetHome.Floating;
     public WidgetDisplayMode DisplayMode { get => S.Widget.Mode; set { S.Widget.Mode = value; Commit(); } }
     public WidgetWidthPreset WidthPreset
     {
