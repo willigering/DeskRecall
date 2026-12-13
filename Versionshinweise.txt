@@ -1,4 +1,4 @@
-Desk Control 2.3.0
+Desk Control 2.3.1
 
 Desk Control sitzt standardmäßig als Knopf in der Taskleiste. Ein Klick zeigt oder versteckt das Widget.
 Wer das Widget am Rand behalten möchte, wählt unter Einstellungen → Allgemein „Widget am Rand“.

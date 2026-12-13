@@ -139,7 +139,7 @@ public partial class App : Application
 
     private void ApplyGlobalSettings(AppSettings s)
     {
-        _tray?.SetVisible(s.General.ShowTrayIcon || s.Widget.EffectiveMode == WidgetDisplayMode.TrayOnly);
+        _tray?.SetVisible(s.General.ShowTrayIcon || s.Widget.Mode == WidgetDisplayMode.TrayOnly);
         if (_widget is null) return;
         SyncTaskbarButton(s.Widget.Placement == WidgetHome.Taskbar);
         if (s.Widget.EffectiveMode == WidgetDisplayMode.TrayOnly) { if (_widget.IsVisible) { } }

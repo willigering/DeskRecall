@@ -17,7 +17,7 @@ public sealed class TaskbarButtonWindow : Window
         Title = "Desk Control";
         Width = 1; Height = 1;
         Left = -32000; Top = -32000;
-        WindowStyle = WindowStyle.ToolWindow;
+        WindowStyle = WindowStyle.None; // ToolWindow würde den Knopf aus der Taskleiste nehmen
         ShowInTaskbar = true;
         ShowActivated = false;
         WindowState = WindowState.Minimized;
