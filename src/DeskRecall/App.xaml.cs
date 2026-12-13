@@ -34,7 +34,7 @@ public partial class App : Application
     private WidgetWindow? _widget;
     private SettingsWindow? _settingsWindow;
     private TrayService? _tray;
-    private TaskbarButtonWindow? _taskbarButton;
+    private TaskbarStripWindow? _taskbarStrip;
     private AppController? _controller;
     private ConversionController? _conversion;
 
@@ -141,22 +141,22 @@ public partial class App : Application
     {
         _tray?.SetVisible(s.General.ShowTrayIcon || s.Widget.Mode == WidgetDisplayMode.TrayOnly);
         if (_widget is null) return;
-        SyncTaskbarButton(s.Widget.Placement == WidgetHome.Taskbar);
+        SyncTaskbarStrip(s.Widget.Placement == WidgetHome.Taskbar);
         if (s.Widget.EffectiveMode == WidgetDisplayMode.TrayOnly) { if (_widget.IsVisible) { } }
         else if (!_widget.IsVisible && !(_controller?.IsFullscreen ?? false)) _widget.ShowWidget();
     }
 
-    private void SyncTaskbarButton(bool wanted)
+    private void SyncTaskbarStrip(bool wanted)
     {
-        if (wanted && _taskbarButton is null)
+        if (wanted && _taskbarStrip is null && _controller is not null && _services is not null)
         {
-            _taskbarButton = new TaskbarButtonWindow(() => _widget?.ToggleFromTray());
-            _taskbarButton.Show();
+            _taskbarStrip = new TaskbarStripWindow(_services.GetRequiredService<WidgetViewModel>(), _controller, () => _widget?.ToggleFromTray());
+            _taskbarStrip.Show();
         }
-        else if (!wanted && _taskbarButton is not null)
+        else if (!wanted && _taskbarStrip is not null)
         {
-            _taskbarButton.Remove();
-            _taskbarButton = null;
+            _taskbarStrip.Remove();
+            _taskbarStrip = null;
         }
     }
 
@@ -283,7 +283,7 @@ public partial class App : Application
                 var ctl = _controller; Task.Run(() => ctl.SaveAsync(SessionKind.Auto)).Wait(TimeSpan.FromSeconds(3)); // nicht auf dem UI-Kontext warten (Deadlock)
                 _controller.Dispose();
             }
-            try { _taskbarButton?.Remove(); } catch { }
+            try { _taskbarStrip?.Remove(); } catch { }
             _conversion?.Dispose();
             _tray?.Dispose();
             _services?.Dispose();

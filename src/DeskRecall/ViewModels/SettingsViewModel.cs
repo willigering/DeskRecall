@@ -149,7 +149,7 @@ public sealed class SettingsViewModel : ObservableObject
     };
     public List<Option<WidgetHome>> PlacementOptions { get; } = new()
     {
-        new(WidgetHome.Taskbar, "Knopf in der Taskleiste"),
+        new(WidgetHome.Taskbar, "In der Taskleiste (Desktop-Nummern)"),
         new(WidgetHome.Floating, "Widget am Rand"),
     };
     public List<Option<FullscreenBehavior>> FullscreenOptions { get; } = new() { new(FullscreenBehavior.AutoHide, "Ausblenden"), new(FullscreenBehavior.KeepVisible, "Sichtbar lassen") };

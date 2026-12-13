@@ -42,7 +42,7 @@ Unter **Einstellungen → Umwandeln** stellst du Haltezeit, Speicherort („Nebe
 
 ## Widget und Taskleiste
 
-Standardmäßig sitzt Desk Control als **Knopf in der Taskleiste**. Ein Klick darauf zeigt das Widget am rechten Rand, ein weiterer Klick versteckt es wieder. Wer das Widget lieber dauerhaft am Rand haben möchte, stellt unter **Einstellungen → Allgemein → Platz von Desk Control** auf **Widget am Rand** um.
+Standardmäßig sitzt Desk Control **in der Taskleiste**: links neben dem Infobereich zeigt eine kleine Leiste die Desktops als Nummern (1 2 3 4 …), der aktive ist hervorgehoben. Ein Klick auf eine Nummer wechselt den Desktop, der Pfeil am Ende zeigt oder versteckt das Widget. Das Symbol im Infobereich bleibt. Wer das Widget lieber dauerhaft am Rand haben möchte, stellt unter **Einstellungen → Allgemein → Platz von Desk Control** auf **Widget am Rand** um.
 
 Das Widget hat drei Größen:
 

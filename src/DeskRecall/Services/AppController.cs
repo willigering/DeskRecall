@@ -80,7 +80,10 @@ public sealed class AppController : IDisposable
     public bool LastSaveFailed { get; private set; }
     public bool IsFullscreen => _fullscreen;
     /// <summary>Vom Widget gesetzt: nur wenn die Oberfläche sichtbar ist, wird sie laufend aktualisiert.</summary>
-    public bool UiActive { get; set; } = true;
+    public bool UiActive { get => _widgetUiActive || StripUiActive; set => _widgetUiActive = value; }
+    private bool _widgetUiActive = true;
+    /// <summary>Die Leiste in der Taskleiste ist sichtbar und braucht laufend aktuelle Desktops.</summary>
+    public bool StripUiActive { get; set; }
     public IntPtr WidgetHandle { get; set; }
     // ---------------------------------------------------------------- Start
 
