@@ -86,6 +86,10 @@ public sealed class WidgetSettings
     /// <summary>Lage der Mitte entlang des Rands. 0 = oben bzw. links, 1 = unten bzw. rechts, 0,5 = Mitte.</summary>
     public double Along { get; set; } = 0.5;
     public WidgetDisplayMode Mode { get; set; } = WidgetDisplayMode.Collapsible;
+    /// <summary>Standard: Knopf in der Taskleiste, ein Klick zeigt oder versteckt das Widget. Alternativ das Widget am Rand wie bisher.</summary>
+    public WidgetPlacement Placement { get; set; } = WidgetPlacement.Taskbar;
+    /// <summary>Tatsächlich wirksamer Anzeigemodus: In der Taskleiste verhält sich das Widget wie „nur im Infobereich“.</summary>
+    [JsonIgnore] public WidgetDisplayMode EffectiveMode => Placement == WidgetPlacement.Taskbar ? WidgetDisplayMode.TrayOnly : Mode;
     public bool AlwaysOnTop { get; set; } = true;
     public int ExpandedWidth { get; set; } = 230;
     public int OpacityPercent { get; set; } = 85;

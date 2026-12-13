@@ -29,6 +29,9 @@ public enum SaveMode { OnChange, Every30Seconds, Every1Minute, Every5Minutes, Ma
 
 public enum WidgetDock { Right, Left, Top, Bottom }
 
+/// <summary>Wo Desk Control zu finden ist: als Knopf in der Taskleiste oder als frei stehendes Widget am Rand.</summary>
+public enum WidgetPlacement { Taskbar, Floating }
+
 public enum WidgetDisplayMode { AlwaysExpanded, Collapsible, AutoHide, TrayOnly }
 
 public enum FullscreenBehavior { AutoHide, KeepVisible }

@@ -40,12 +40,14 @@ Unter **Einstellungen → Umwandeln** stellst du Haltezeit, Speicherort („Nebe
 
 ![Umwandeln-Menü](docs/screenshots/01-umwandeln-audio.png)
 
-## Widget
+## Widget und Taskleiste
 
-Das Widget sitzt fest am rechten Rand, senkrecht in der Mitte.
+Standardmäßig sitzt Desk Control als **Knopf in der Taskleiste**. Ein Klick darauf zeigt das Widget am rechten Rand, ein weiterer Klick versteckt es wieder. Wer das Widget lieber dauerhaft am Rand haben möchte, stellt unter **Einstellungen → Allgemein → Platz von Desk Control** auf **Widget am Rand** um.
 
-- **Ein Klick, eine Stufe.** Verkleinern geht von aufgeklappt zur Leiste und dann zu nur dem Logo. Vergrößern geht vom Logo zur Leiste und dann wieder zum aufgeklappten Widget. Am Logo und am aufgeklappten Widget dreht die Richtung.
-- **Einklappen** und ein Doppelklick auf die Titelleiste machen dieselbe eine Stufe. Der Pfeil in der Leiste auch.
+Das Widget hat drei Größen:
+
+- **Logo:** Ein Klick auf das Logo springt direkt zwischen nur Logo und aufgeklappt, ohne Zwischenschritt.
+- **Leiste:** Der Pfeil im Kopf und ein Doppelklick auf die Titelleiste wechseln zwischen aufgeklappt und Leiste.
 
 ## Download und vorhandene Profile
 

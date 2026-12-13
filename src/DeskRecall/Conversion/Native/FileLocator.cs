@@ -25,6 +25,12 @@ internal static class FileLocator
             if (role == WindowRole.Other) return null;
 
             TryUiAutomation(physicalX, physicalY, out var name, out var rect);
+            if (name is null)
+            {
+                // Explorer baut seine Elemente manchmal verzögert auf: kurz warten und noch einmal fragen
+                Thread.Sleep(120);
+                TryUiAutomation(physicalX, physicalY, out name, out rect);
+            }
             var folders = new List<string>();
             if (role == WindowRole.Desktop) folders.AddRange(DesktopFolders());
             else folders.AddRange(ExplorerFolders(hwnd));
@@ -39,8 +45,10 @@ internal static class FileLocator
                 }
             }
 
-            if (role == WindowRole.Explorer && name is not null && rect is not null)
+            if (role == WindowRole.Explorer && name is not null)
             {
+                // Das Gedrückthalten markiert die Datei unter dem Zeiger; sie ist dann die einzige Auswahl.
+                // Greift, wenn der Anzeigename nicht zum Dateinamen passt (Suche, Bibliotheken, versteckte Endungen).
                 var selected = TryGetSingleSelectedFile(hwnd);
                 if (selected is not null)
                     return new LocatedFile(selected, rect ?? FallbackRect(physicalX, physicalY), System.IO.Path.GetFileName(selected), rect is not null);

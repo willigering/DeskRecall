@@ -1,9 +1,8 @@
-Desk Control 2.2.1 (lokaler Stand, Build 12)
+Desk Control 2.3.0
 
-Das Widget sitzt fest am rechten Rand, senkrecht in der Mitte. Ziehen an andere Ränder ist entfernt.
+Desk Control sitzt standardmäßig als Knopf in der Taskleiste. Ein Klick zeigt oder versteckt das Widget.
+Wer das Widget am Rand behalten möchte, wählt unter Einstellungen → Allgemein „Widget am Rand“.
 
-Ein Klick ist eine Stufe.
-Verkleinern: aufgeklappt → Leiste → nur Logo.
-Vergrößern: nur Logo → Leiste → aufgeklappt.
+Das Logo springt jetzt direkt zwischen nur Logo und aufgeklappt. Der Pfeil im Kopf wechselt zwischen aufgeklappt und Leiste.
 
-Der Pfeil in der Leiste und die Schaltfläche Einklappen bleiben.
+Umwandeln zuverlässiger: Das Gedrückthalten erkennt die Datei auch dann, wenn Explorer den Namen verzögert liefert oder die Endung ausblendet. Ein hängendes Menü blockiert das Gedrückthalten nicht mehr.

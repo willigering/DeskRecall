@@ -34,6 +34,7 @@ public partial class App : Application
     private WidgetWindow? _widget;
     private SettingsWindow? _settingsWindow;
     private TrayService? _tray;
+    private TaskbarButtonWindow? _taskbarButton;
     private AppController? _controller;
     private ConversionController? _conversion;
 
@@ -104,7 +105,7 @@ public partial class App : Application
         ApplyGlobalSettings(settings.Current);
         _services.GetRequiredService<AutostartService>().Sync(settings.Current.General.StartWithWindows);
 
-        if (settings.Current.Widget.Mode != WidgetDisplayMode.TrayOnly) _widget.ShowWidget();
+        if (settings.Current.Widget.EffectiveMode != WidgetDisplayMode.TrayOnly) _widget.ShowWidget();
         _controller.Start();
 
         // Eingebaute Datei-Umwandlung (früher Convy): gleicher Prozess, gleiches Symbol im Infobereich
@@ -138,10 +139,25 @@ public partial class App : Application
 
     private void ApplyGlobalSettings(AppSettings s)
     {
-        _tray?.SetVisible(s.General.ShowTrayIcon || s.Widget.Mode == WidgetDisplayMode.TrayOnly);
+        _tray?.SetVisible(s.General.ShowTrayIcon || s.Widget.EffectiveMode == WidgetDisplayMode.TrayOnly);
         if (_widget is null) return;
-        if (s.Widget.Mode == WidgetDisplayMode.TrayOnly) { if (_widget.IsVisible) { } }
+        SyncTaskbarButton(s.Widget.Placement == WidgetPlacement.Taskbar);
+        if (s.Widget.EffectiveMode == WidgetDisplayMode.TrayOnly) { if (_widget.IsVisible) { } }
         else if (!_widget.IsVisible && !(_controller?.IsFullscreen ?? false)) _widget.ShowWidget();
+    }
+
+    private void SyncTaskbarButton(bool wanted)
+    {
+        if (wanted && _taskbarButton is null)
+        {
+            _taskbarButton = new TaskbarButtonWindow(() => _widget?.ToggleFromTray());
+            _taskbarButton.Show();
+        }
+        else if (!wanted && _taskbarButton is not null)
+        {
+            _taskbarButton.Remove();
+            _taskbarButton = null;
+        }
     }
 
     private static ServiceProvider ConfigureServices(AppDataPaths paths, LoggingService log)
@@ -267,6 +283,7 @@ public partial class App : Application
                 var ctl = _controller; Task.Run(() => ctl.SaveAsync(SessionKind.Auto)).Wait(TimeSpan.FromSeconds(3)); // nicht auf dem UI-Kontext warten (Deadlock)
                 _controller.Dispose();
             }
+            try { _taskbarButton?.Remove(); } catch { }
             _conversion?.Dispose();
             _tray?.Dispose();
             _services?.Dispose();

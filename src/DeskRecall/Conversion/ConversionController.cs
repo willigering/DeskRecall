@@ -200,7 +200,13 @@ public sealed class ConversionController : IConversionHost, IDisposable
         _menu = new RadialMenuWindow();
         _menu.ProfileChosen += OnProfileChosen;
         _menu.RequestClose += CloseMenu;
-        _menu.Open(path, center, work, info: null, drawPlaceholder, Path.GetFileName(path));
+        try { _menu.Open(path, center, work, info: null, drawPlaceholder, Path.GetFileName(path)); }
+        catch (Exception ex)
+        {
+            Log.Error("Umwandeln-Menü konnte nicht geöffnet werden.", ex);
+            CloseMenu();
+            return;
+        }
         _hook?.NotifyMenuOpened();
         var captured = path;
         var menu = _menu;
@@ -217,7 +223,7 @@ public sealed class ConversionController : IConversionHost, IDisposable
 
     public void CloseMenu()
     {
-        if (_menu is null) return;
+        if (_menu is null) { _hook?.NotifyMenuClosed(); return; } // Sperre des Hooks auf jeden Fall lösen, sonst reagiert das Halten nicht mehr
         _menu.RequestClose -= CloseMenu;
         _menu.ProfileChosen -= OnProfileChosen;
         _menu.CloseMenu();

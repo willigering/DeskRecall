@@ -94,6 +94,19 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Platz von Desk Control" />
+                                    <TextBlock Text="Als Knopf in der Taskleiste (Klick zeigt oder versteckt das Widget) oder als Widget am rechten Rand." Style="{StaticResource DimText}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Width="220" ItemsSource="{Binding PlacementOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Placement}" />
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsCard}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Anzeigemodus" />
                                     <TextBlock Text="Ausklappbar, immer sichtbar, automatisch ausblenden oder nur im Infobereich." Style="{StaticResource DimText}" Margin="0,2,0,0" />
                                 </StackPanel>
