@@ -91,7 +91,7 @@ internal sealed class MouseHoldHook : IDisposable
         {
             if (_threadId != 0 && !_menuOpen && !_leftDown)
                 NativeMethods.PostThreadMessage(_threadId, WM_REHOOK, UIntPtr.Zero, IntPtr.Zero);
-        }, null, 15_000, 15_000);
+        }, null, 5_000, 5_000);
         return this;
     }
 

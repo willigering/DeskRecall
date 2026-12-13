@@ -1,3 +1,4 @@
-Desk Control 2.3.2
+Desk Control 2.3.3
 
-Die Leiste in der Taskleiste reagiert ohne Verzögerung: Die Hervorhebung wechselt sofort beim Klick, und die Leiste bleibt auch nach einem Klick auf die Taskleiste sichtbar. Außerdem mehr Abstand zum Infobereich.
+Die Leiste in der Taskleiste flackert nicht mehr: Sie wird nur noch nach vorn geholt, wenn wirklich etwas darüber liegt, und nur bewegt, wenn sich die Position geändert hat.
+Die Maus-Überwachung für das Umwandeln wird häufiger erneuert, damit sie nach einem stillen Abschalten durch Windows schneller wieder reagiert.

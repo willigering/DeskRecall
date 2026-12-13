@@ -25,6 +25,8 @@ public sealed class TaskbarStripWindow : Window
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string cls, string? title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? title);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    private const uint GW_HWNDPREV = 3;
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
@@ -38,7 +40,7 @@ public sealed class TaskbarStripWindow : Window
     private readonly List<(DesktopCardViewModel Card, Border Box, TextBlock Label)> _items = new();
     private static readonly Brush ActiveBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8B, 0x6C, 0xF0)));
     private static readonly Brush DimBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xB8, 0xB6, 0xC8)));
-    private int _tick;
+    private int _tick, _lastX = int.MinValue, _lastY = int.MinValue;
     private IntPtr _hwnd;
 
     private static readonly Brush HoverBrush = Freeze(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)));
@@ -86,7 +88,7 @@ public sealed class TaskbarStripWindow : Window
         {
             // Z-Reihenfolge alle 250 ms sichern (die Taskleiste schiebt sich beim Anklicken nach vorn), Position nur alle 2 s neu berechnen
             if (++_tick % 8 == 0) Reposition();
-            else if (_hwnd != IntPtr.Zero) SetWindowPos(_hwnd, new IntPtr(-1), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            else if (_hwnd != IntPtr.Zero && GetWindow(_hwnd, GW_HWNDPREV) != IntPtr.Zero) SetWindowPos(_hwnd, new IntPtr(-1), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // nur wenn etwas darüber liegt: sonst flackert es
         };
         IsVisibleChanged += (_, _) =>
         {
@@ -118,6 +120,7 @@ public sealed class TaskbarStripWindow : Window
         var sig = string.Join("|", cards.Select(c => $"{c.Index}:{c.IsActive}:{c.DisplayName}"));
         if (!force && sig == _signature) return;
         _signature = sig;
+        _lastX = int.MinValue; // Größe kann sich geändert haben: Position neu setzen
         _panel.Children.Clear();
         _items.Clear();
         foreach (var card in cards)
@@ -189,6 +192,9 @@ public sealed class TaskbarStripWindow : Window
             x = tb.Left + (tb.Right - tb.Left - w) / 2;
             y = tb.Bottom - h - (int)(120 * dpi.DpiScaleY);
         }
+        // Nur bewegen, wenn sich die Position wirklich geändert hat: jeder unnötige Aufruf kann ein Flackern auslösen
+        if (x == _lastX && y == _lastY && IsVisible) return;
+        _lastX = x; _lastY = y;
         SetWindowPos(hwnd, new IntPtr(-1), x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
