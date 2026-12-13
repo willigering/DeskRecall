@@ -1,8 +1,3 @@
-Desk Control 2.3.1
+Desk Control 2.3.2
 
-Desk Control sitzt standardmäßig in der Taskleiste: Eine kleine Leiste neben dem Infobereich zeigt die Desktops als Nummern (1 2 3 4 …). Klick auf eine Nummer wechselt den Desktop, der Pfeil am Ende zeigt oder versteckt das Widget. Das Symbol im Infobereich bleibt.
-Wer das Widget am Rand behalten möchte, wählt unter Einstellungen → Allgemein „Widget am Rand“.
-
-Das Logo springt direkt zwischen nur Logo und aufgeklappt. Der Pfeil im Kopf wechselt zwischen aufgeklappt und Leiste.
-
-Umwandeln zuverlässiger: Das Gedrückthalten erkennt die Datei auch dann, wenn Explorer den Namen verzögert liefert oder die Endung ausblendet. Ein hängendes Menü blockiert das Gedrückthalten nicht mehr.
+Die Leiste in der Taskleiste reagiert ohne Verzögerung: Die Hervorhebung wechselt sofort beim Klick, und die Leiste bleibt auch nach einem Klick auf die Taskleiste sichtbar. Außerdem mehr Abstand zum Infobereich.

@@ -20,7 +20,7 @@ public sealed class TaskbarStripWindow : Window
     private const int GWL_EXSTYLE = -20;
     private const long WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
     private const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3;
-    private const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
+    private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
 
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string cls, string? title);
@@ -34,7 +34,26 @@ public sealed class TaskbarStripWindow : Window
     private readonly AppController _controller;
     private readonly Action _toggleWidget;
     private readonly StackPanel _panel = new() { Orientation = Orientation.Horizontal };
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly List<(DesktopCardViewModel Card, Border Box, TextBlock Label)> _items = new();
+    private static readonly Brush ActiveBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8B, 0x6C, 0xF0)));
+    private static readonly Brush DimBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xB8, 0xB6, 0xC8)));
+    private int _tick;
+    private IntPtr _hwnd;
+
+    private static readonly Brush HoverBrush = Freeze(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)));
+
+    private void Highlight(DesktopCardViewModel active)
+    {
+        foreach (var (card, box, label) in _items)
+        {
+            var on = ReferenceEquals(card, active);
+            box.Background = on ? ActiveBrush : Brushes.Transparent;
+            label.Foreground = on ? Brushes.White : DimBrush;
+        }
+    }
+
+    private static Brush Freeze(Brush b) { b.Freeze(); return b; }
     private string _signature = "";
     private bool _hiddenForFullscreen;
 
@@ -55,7 +74,7 @@ public sealed class TaskbarStripWindow : Window
 
         SourceInitialized += (_, _) =>
         {
-            var h = new WindowInteropHelper(this).Handle;
+            var h = _hwnd = new WindowInteropHelper(this).Handle;
             var ex = GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
             SetWindowLongPtr(h, GWL_EXSTYLE, (IntPtr)(ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE));
             HwndSource.FromHwnd(h)?.AddHook(WndProc);
@@ -63,7 +82,12 @@ public sealed class TaskbarStripWindow : Window
         Loaded += (_, _) => Rebuild(force: true);
         _controller.LiveStateChanged += OnLiveState;
         _controller.FullscreenChanged += OnFullscreen;
-        _timer.Tick += (_, _) => Reposition();
+        _timer.Tick += (_, _) =>
+        {
+            // Z-Reihenfolge alle 250 ms sichern (die Taskleiste schiebt sich beim Anklicken nach vorn), Position nur alle 2 s neu berechnen
+            if (++_tick % 8 == 0) Reposition();
+            else if (_hwnd != IntPtr.Zero) SetWindowPos(_hwnd, new IntPtr(-1), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        };
         IsVisibleChanged += (_, _) =>
         {
             _controller.StripUiActive = IsVisible;
@@ -77,7 +101,7 @@ public sealed class TaskbarStripWindow : Window
         return IntPtr.Zero;
     }
 
-    private void OnLiveState() => Dispatcher.BeginInvoke(() => Rebuild(force: false), DispatcherPriority.Background);
+    private void OnLiveState() => Dispatcher.BeginInvoke(() => Rebuild(force: false), DispatcherPriority.Normal);
 
     private void OnFullscreen(bool fullscreen)
     {
@@ -95,6 +119,7 @@ public sealed class TaskbarStripWindow : Window
         if (!force && sig == _signature) return;
         _signature = sig;
         _panel.Children.Clear();
+        _items.Clear();
         foreach (var card in cards)
         {
             var c = card;
@@ -102,20 +127,22 @@ public sealed class TaskbarStripWindow : Window
             {
                 Text = c.ShortNumber, FontSize = 13, FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = c.IsActive ? Brushes.White : new SolidColorBrush(Color.FromRgb(0xB8, 0xB6, 0xC8)),
+                Foreground = c.IsActive ? Brushes.White : DimBrush,
             };
-            var b = MakeButton(label, c.IsActive ? new SolidColorBrush(Color.FromRgb(0x8B, 0x6C, 0xF0)) : Brushes.Transparent, c.DisplayName);
-            b.MouseLeftButtonUp += (_, e) => { _vm.SwitchDesktopCommand.Execute(c); e.Handled = true; };
+            var b = MakeButton(label, c.IsActive ? ActiveBrush : Brushes.Transparent, c.DisplayName);
+            // sofort beim Drücken reagieren und die Hervorhebung ohne Wartezeit setzen
+            b.MouseLeftButtonDown += (_, e) => { Highlight(c); _vm.SwitchDesktopCommand.Execute(c); e.Handled = true; };
+            _items.Add((c, b, label));
             _panel.Children.Add(b);
         }
         var open = new TextBlock
         {
             Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"), FontSize = 11,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xB8, 0xB6, 0xC8)),
+            Foreground = DimBrush,
         };
         var more = MakeButton(open, Brushes.Transparent, "Widget zeigen oder verstecken");
-        more.MouseLeftButtonUp += (_, e) => { _toggleWidget(); e.Handled = true; };
+        more.MouseLeftButtonDown += (_, e) => { _toggleWidget(); e.Handled = true; };
         _panel.Children.Add(more);
         UpdateLayout();
         Reposition();
@@ -128,9 +155,8 @@ public sealed class TaskbarStripWindow : Window
             Width = 26, Height = 26, Margin = new Thickness(1, 0, 1, 0), CornerRadius = new CornerRadius(5),
             Background = background, Child = content, Cursor = Cursors.Hand, ToolTip = tip,
         };
-        var normal = background;
-        b.MouseEnter += (_, _) => { if (Equals(normal, Brushes.Transparent)) b.Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)); };
-        b.MouseLeave += (_, _) => b.Background = normal;
+        b.MouseEnter += (_, _) => { if (ReferenceEquals(b.Background, Brushes.Transparent)) b.Background = HoverBrush; };
+        b.MouseLeave += (_, _) => { if (ReferenceEquals(b.Background, HoverBrush)) b.Background = Brushes.Transparent; };
         return b;
     }
 
@@ -154,7 +180,7 @@ public sealed class TaskbarStripWindow : Window
         if (tb.Right - tb.Left >= tb.Bottom - tb.Top)
         {
             // Taskleiste unten oder oben: links vom Infobereich, senkrecht mittig
-            x = notifyLeft - w - (int)(8 * dpi.DpiScaleX);
+            x = notifyLeft - w - (int)(28 * dpi.DpiScaleX);
             y = tb.Top + (tb.Bottom - tb.Top - h) / 2;
         }
         else
