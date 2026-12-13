@@ -62,6 +62,8 @@ public sealed class ConversionController : IConversionHost, IDisposable
         : HookRunning ? "Bereit – Datei im Explorer oder auf dem Desktop gedrückt halten."
         : "Die Maus-Überwachung konnte nicht gestartet werden (Details unter Diagnose).";
 
+    System.Windows.Threading.DispatcherTimer? _menuWatchdog;
+
     public void Start(IReadOnlyList<string> args)
     {
         Log.Sink = _log;
@@ -81,6 +83,17 @@ public sealed class ConversionController : IConversionHost, IDisposable
         _hook.MenuClick += (x, y) => Dispatch(() => { if (_menu is { IsVisible: true } menu) menu.ClickPhysical(x, y); });
         _hook.Start();
         _started = true;
+        // Wächter: Steht der Hook auf „Menü offen“, obwohl keines zu sehen ist, würde das Gedrückthalten nie mehr reagieren
+        _menuWatchdog = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _menuWatchdog.Tick += (_, _) =>
+        {
+            if (_hook is { MenuOpen: true } && (_menu is null || !_menu.IsVisible))
+            {
+                Log.Info("Menü-Sperre des Hooks war hängen geblieben und wurde gelöst.");
+                _hook.NotifyMenuClosed();
+            }
+        };
+        _menuWatchdog.Start();
         Log.Info($"Umwandeln bereit. Haltezeit={S.HoldMilliseconds} ms, aktiv={S.Enabled}, Hook={_hook.IsRunning}");
 
         SyncContextMenu();
