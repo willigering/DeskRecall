@@ -3,13 +3,13 @@ namespace DeskRecall.Core.Settings;
 /// <summary>Farben für die Leiste in der Taskleiste. „system“ übernimmt die Windows-Akzentfarbe.</summary>
 public static class StripColors
 {
-    public const string System = "system";
+    public const string Windows = "system";
     public const string Custom = "custom";
     public const string DefaultCustomHex = "#8B6CF0";
 
     public static readonly (string Key, string Label, string Hex)[] Presets =
     {
-        (System, "Windows-Farbe", ""),
+        (Windows, "Windows-Farbe", ""),
         ("violet", "Violett", "#8B6CF0"),
         ("blue", "Blau", "#3B82F6"),
         ("green", "Grün", "#22C55E"),

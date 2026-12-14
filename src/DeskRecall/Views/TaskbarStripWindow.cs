@@ -119,7 +119,7 @@ public sealed class TaskbarStripWindow : Window
     {
         var w = _settings.Current.Widget;
         byte r = 0x8B, g = 0x6C, b = 0xF0;
-        if (w.StripColor == StripColors.System) { if (!TrySystemAccent(out r, out g, out b)) { r = 0x8B; g = 0x6C; b = 0xF0; } }
+        if (w.StripColor == StripColors.Windows) { if (!TrySystemAccent(out r, out g, out b)) { r = 0x8B; g = 0x6C; b = 0xF0; } }
         else if (w.StripColor == StripColors.Custom) { if (!StripColors.TryParseHex(w.StripCustomColor, out r, out g, out b)) { r = 0x8B; g = 0x6C; b = 0xF0; } }
         else
         {

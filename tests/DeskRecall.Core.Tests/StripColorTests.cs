@@ -19,7 +19,7 @@ public class StripColorTests
     }
 
     [Fact]
-    public void DefaultIsWindowsColor() => Assert.Equal(StripColors.System, new WidgetSettings().StripColor);
+    public void DefaultIsWindowsColor() => Assert.Equal(StripColors.Windows, new WidgetSettings().StripColor);
 
     [Fact]
     public void LightColorsGetDarkText()
