@@ -12,7 +12,7 @@ using DeskRecall.ViewModels;
 namespace DeskRecall.Views;
 
 /// <summary>
-/// Kleine Leiste in der Windows-Taskleiste (neben dem Infobereich): ein Feld pro Desktop („1 2 3 4 …“),
+/// Kleine Leiste in der Windows-Taskleiste (neben dem Infobereich): eine weiß umrandete Kachel pro Desktop („1 2 3 4 …“),
 /// der aktive Desktop ist hervorgehoben. Ein Klick wechselt den Desktop, der Pfeil am Ende zeigt oder versteckt das Widget.
 /// Die Leiste nimmt nie den Fokus und blendet sich bei Vollbild-Anwendungen aus.
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class TaskbarStripWindow : Window
     private Brush _activeBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8B, 0x6C, 0xF0)));
     private Brush _activeText = Brushes.White;
     private DesktopCardViewModel? _activeCard;
-    private double _cell = 40;
+    private double _cell = 24;
     private static readonly Brush DimBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xB8, 0xB6, 0xC8)));
     private int _tick, _lastX = int.MinValue, _lastY = int.MinValue;
     private IntPtr _hwnd;
@@ -76,8 +76,8 @@ public sealed class TaskbarStripWindow : Window
         ShowInTaskbar = false;
         ShowActivated = false;
         Topmost = true;
-        AllowsTransparency = false;
-        Background = new SolidColorBrush(Color.FromRgb(0x1C, 0x1B, 0x26));
+        AllowsTransparency = true;
+        Background = Brushes.Transparent; // nur die kleinen Kacheln sind sichtbar, die Taskleiste scheint durch
         SizeToContent = SizeToContent.Width; // die Höhe richtet sich nach der Taskleiste
         Content = _panel;
         UseLayoutRounding = true;
@@ -88,8 +88,6 @@ public sealed class TaskbarStripWindow : Window
             var ex = GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
             SetWindowLongPtr(h, GWL_EXSTYLE, (IntPtr)(ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE));
             HwndSource.FromHwnd(h)?.AddHook(WndProc);
-            // Abgerundete Ecken (Windows 11): DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2
-            try { var round = 2; DwmSetWindowAttribute(h, 33, ref round, sizeof(int)); } catch { }
         };
         Loaded += (_, _) => { ApplyColor(); Rebuild(force: true); };
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemColors;
@@ -181,7 +179,7 @@ public sealed class TaskbarStripWindow : Window
             var c = card;
             var label = new TextBlock
             {
-                Text = c.ShortNumber, FontSize = 13, FontWeight = FontWeights.SemiBold,
+                Text = c.ShortNumber, FontSize = 12, FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = c.IsActive ? _activeText : DimBrush,
             };
@@ -198,6 +196,7 @@ public sealed class TaskbarStripWindow : Window
             Foreground = DimBrush,
         };
         var more = MakeButton(open, Brushes.Transparent, "Widget zeigen oder verstecken");
+        more.BorderBrush = Brushes.Transparent; more.Tag = "more";
         more.MouseLeftButtonDown += (_, e) => { _toggleWidget(); e.Handled = true; };
         _panel.Children.Add(more);
         UpdateLayout();
@@ -208,8 +207,8 @@ public sealed class TaskbarStripWindow : Window
     {
         var b = new Border
         {
-            Width = 40,
-            MinHeight = 20, Margin = new Thickness(0), CornerRadius = new CornerRadius(0), VerticalAlignment = VerticalAlignment.Stretch,
+            Width = 24, Height = 24, Margin = new Thickness(3, 0, 3, 0), CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+            BorderBrush = Brushes.White, BorderThickness = new Thickness(1.5),
             Background = background, Child = content, Cursor = Cursors.Hand, ToolTip = tip,
         };
         b.MouseEnter += (_, _) => { if (ReferenceEquals(b.Background, Brushes.Transparent)) b.Background = HoverBrush; };
@@ -231,8 +230,9 @@ public sealed class TaskbarStripWindow : Window
         if (Math.Abs(Height - wantHeight) > 0.5 || double.IsNaN(Height))
         {
             Height = wantHeight;
-            _cell = wantHeight; // quadratische Felder
-            foreach (var child in _panel.Children) if (child is Border cell) cell.Width = _cell;
+            _cell = Math.Clamp(Math.Round(wantHeight * 0.56), 20, 30); // kleine, quadratische Kacheln
+            foreach (var child in _panel.Children)
+                if (child is Border cell) { cell.Height = _cell; cell.Width = cell.Tag as string == "more" ? Math.Round(_cell * 0.8) : _cell; }
             UpdateLayout();
             _lastX = int.MinValue;
         }
