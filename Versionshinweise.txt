@@ -1,3 +1,7 @@
+Desk Control 2.3.8
+
+Der Pfeil in der Taskleiste ist leichter zu treffen: Er ist jetzt so hoch wie die Taskleiste und breiter, und die Leiste lässt Klicks nicht mehr durch.
+
 Desk Control 2.3.7
 
 Die Leiste in der Taskleiste ist dezenter: kleine, weiß umrandete Kacheln ohne dunklen Hintergrund, der aktive Desktop ist in der Akzentfarbe gefüllt.

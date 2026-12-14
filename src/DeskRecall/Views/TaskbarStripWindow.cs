@@ -49,6 +49,8 @@ public sealed class TaskbarStripWindow : Window
     private int _tick, _lastX = int.MinValue, _lastY = int.MinValue;
     private IntPtr _hwnd;
 
+    // Fast unsichtbar, aber nicht durchsichtig: sonst klickt man bei einem Fenster mit Transparenz einfach hindurch
+    private static readonly Brush HitBrush = Freeze(new SolidColorBrush(Color.FromArgb(0x01, 0, 0, 0)));
     private static readonly Brush HoverBrush = Freeze(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)));
 
     private void Highlight(DesktopCardViewModel active)
@@ -57,7 +59,7 @@ public sealed class TaskbarStripWindow : Window
         foreach (var (card, box, label) in _items)
         {
             var on = ReferenceEquals(card, active);
-            box.Background = on ? _activeBrush : Brushes.Transparent;
+            box.Background = on ? _activeBrush : HitBrush;
             label.Foreground = on ? _activeText : DimBrush;
         }
     }
@@ -77,7 +79,7 @@ public sealed class TaskbarStripWindow : Window
         ShowActivated = false;
         Topmost = true;
         AllowsTransparency = true;
-        Background = Brushes.Transparent; // nur die kleinen Kacheln sind sichtbar, die Taskleiste scheint durch
+        Background = HitBrush; // nur die kleinen Kacheln sind sichtbar, die Taskleiste scheint durch
         SizeToContent = SizeToContent.Width; // die Höhe richtet sich nach der Taskleiste
         Content = _panel;
         UseLayoutRounding = true;
@@ -183,7 +185,7 @@ public sealed class TaskbarStripWindow : Window
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = c.IsActive ? _activeText : DimBrush,
             };
-            var b = MakeButton(label, c.IsActive ? _activeBrush : Brushes.Transparent, c.DisplayName);
+            var b = MakeButton(label, c.IsActive ? _activeBrush : HitBrush, c.DisplayName);
             // sofort beim Drücken reagieren und die Hervorhebung ohne Wartezeit setzen
             b.MouseLeftButtonDown += (_, e) => { Highlight(c); _vm.SwitchDesktopCommand.Execute(c); e.Handled = true; };
             _items.Add((c, b, label));
@@ -195,8 +197,8 @@ public sealed class TaskbarStripWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Foreground = DimBrush,
         };
-        var more = MakeButton(open, Brushes.Transparent, "Widget zeigen oder verstecken");
-        more.BorderBrush = Brushes.Transparent; more.Tag = "more";
+        var more = MakeButton(open, HitBrush, "Widget zeigen oder verstecken");
+        more.BorderBrush = Brushes.Transparent; more.Tag = "more"; more.Margin = new Thickness(0);
         more.MouseLeftButtonDown += (_, e) => { _toggleWidget(); e.Handled = true; };
         _panel.Children.Add(more);
         UpdateLayout();
@@ -211,8 +213,8 @@ public sealed class TaskbarStripWindow : Window
             BorderBrush = Brushes.White, BorderThickness = new Thickness(1.5),
             Background = background, Child = content, Cursor = Cursors.Hand, ToolTip = tip,
         };
-        b.MouseEnter += (_, _) => { if (ReferenceEquals(b.Background, Brushes.Transparent)) b.Background = HoverBrush; };
-        b.MouseLeave += (_, _) => { if (ReferenceEquals(b.Background, HoverBrush)) b.Background = Brushes.Transparent; };
+        b.MouseEnter += (_, _) => { if (ReferenceEquals(b.Background, HitBrush)) b.Background = HoverBrush; };
+        b.MouseLeave += (_, _) => { if (ReferenceEquals(b.Background, HoverBrush)) b.Background = HitBrush; };
         return b;
     }
 
@@ -232,7 +234,7 @@ public sealed class TaskbarStripWindow : Window
             Height = wantHeight;
             _cell = Math.Clamp(Math.Round(wantHeight * 0.56), 20, 30); // kleine, quadratische Kacheln
             foreach (var child in _panel.Children)
-                if (child is Border cell) { cell.Height = _cell; cell.Width = cell.Tag as string == "more" ? Math.Round(_cell * 0.8) : _cell; }
+                if (child is Border cell) { { var more = cell.Tag as string == "more"; cell.Height = more ? wantHeight : _cell; cell.Width = more ? Math.Round(_cell * 1.3) : _cell; } }
             UpdateLayout();
             _lastX = int.MinValue;
         }
