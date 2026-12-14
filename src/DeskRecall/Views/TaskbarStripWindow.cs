@@ -70,8 +70,8 @@ public sealed class TaskbarStripWindow : Window
         Topmost = true;
         AllowsTransparency = false;
         Background = new SolidColorBrush(Color.FromRgb(0x1C, 0x1B, 0x26));
-        SizeToContent = SizeToContent.WidthAndHeight;
-        Content = new Border { Padding = new Thickness(3), Child = _panel };
+        SizeToContent = SizeToContent.Width; // die Höhe richtet sich nach der Taskleiste
+        Content = _panel;
         UseLayoutRounding = true;
 
         SourceInitialized += (_, _) =>
@@ -155,7 +155,7 @@ public sealed class TaskbarStripWindow : Window
     {
         var b = new Border
         {
-            Width = 26, Height = 26, Margin = new Thickness(1, 0, 1, 0), CornerRadius = new CornerRadius(5),
+            Width = 28, MinHeight = 20, Margin = new Thickness(0), CornerRadius = new CornerRadius(0), VerticalAlignment = VerticalAlignment.Stretch,
             Background = background, Child = content, Cursor = Cursors.Hand, ToolTip = tip,
         };
         b.MouseEnter += (_, _) => { if (ReferenceEquals(b.Background, Brushes.Transparent)) b.Background = HoverBrush; };
@@ -171,8 +171,17 @@ public sealed class TaskbarStripWindow : Window
         var tray = FindWindow("Shell_TrayWnd", null);
         if (tray == IntPtr.Zero || !GetWindowRect(tray, out var tb)) return;
         var dpi = VisualTreeHelper.GetDpi(this);
+        // Genau so hoch wie die Taskleiste (bei senkrechter Taskleiste eine feste Höhe)
+        var horizontal = tb.Right - tb.Left >= tb.Bottom - tb.Top;
+        var wantHeight = horizontal ? (tb.Bottom - tb.Top) / dpi.DpiScaleY : 36;
+        if (Math.Abs(Height - wantHeight) > 0.5 || double.IsNaN(Height))
+        {
+            Height = wantHeight;
+            UpdateLayout();
+            _lastX = int.MinValue;
+        }
         var w = (int)Math.Ceiling(ActualWidth * dpi.DpiScaleX);
-        var h = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
+        var h = horizontal ? tb.Bottom - tb.Top : (int)Math.Ceiling(wantHeight * dpi.DpiScaleY);
         if (w <= 0 || h <= 0) return;
 
         var notify = FindWindowEx(tray, IntPtr.Zero, "TrayNotifyWnd", null);
@@ -180,11 +189,11 @@ public sealed class TaskbarStripWindow : Window
         if (notify != IntPtr.Zero && GetWindowRect(notify, out var nr) && nr.Right - nr.Left > 10 && nr.Left > tb.Left) notifyLeft = nr.Left;
 
         int x, y;
-        if (tb.Right - tb.Left >= tb.Bottom - tb.Top)
+        if (horizontal)
         {
             // Taskleiste unten oder oben: links vom Infobereich, senkrecht mittig
             x = notifyLeft - w - (int)(28 * dpi.DpiScaleX);
-            y = tb.Top + (tb.Bottom - tb.Top - h) / 2;
+            y = tb.Top;
         }
         else
         {
