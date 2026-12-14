@@ -184,6 +184,23 @@ public sealed class SettingsViewModel : ObservableObject
     public bool ShowTrayIcon { get => S.General.ShowTrayIcon; set { S.General.ShowTrayIcon = value; Commit(); } }
 
     public WidgetHome Placement { get => S.Widget.Placement; set { S.Widget.Placement = value; OnPropertyChanged(nameof(IsFloating)); Commit(); } }
+    public List<Option<string>> StripColorOptions { get; } = StripColors.Presets.Select(p => new Option<string>(p.Key, p.Label)).ToList();
+    public string StripColor
+    {
+        get => S.Widget.StripColor;
+        set { S.Widget.StripColor = value; OnPropertyChanged(nameof(IsCustomStripColor)); Commit(); }
+    }
+    public bool IsCustomStripColor => S.Widget.StripColor == StripColors.Custom;
+    public string StripCustomColor
+    {
+        get => S.Widget.StripCustomColor;
+        set
+        {
+            if (!StripColors.TryParseHex(value, out _, out _, out _)) return; // erst übernehmen, wenn die Eingabe vollständig ist
+            S.Widget.StripCustomColor = "#" + value.Trim().TrimStart('#').ToUpperInvariant();
+            Commit();
+        }
+    }
     public bool IsFloating => S.Widget.Placement == WidgetHome.Floating;
     public WidgetDisplayMode DisplayMode { get => S.Widget.Mode; set { S.Widget.Mode = value; Commit(); } }
     public WidgetWidthPreset WidthPreset

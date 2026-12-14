@@ -87,6 +87,9 @@ public sealed class WidgetSettings
     public double Along { get; set; } = 0.5;
     public WidgetDisplayMode Mode { get; set; } = WidgetDisplayMode.Collapsible;
     /// <summary>Standard: Knopf in der Taskleiste, ein Klick zeigt oder versteckt das Widget. Alternativ das Widget am Rand wie bisher.</summary>
+    /// <summary>Farbe des aktiven Desktops in der Taskleistenleiste: „system“ (Windows-Akzentfarbe), ein Name aus den Vorgaben oder „custom“.</summary>
+    public string StripColor { get; set; } = StripColors.System;
+    public string StripCustomColor { get; set; } = StripColors.DefaultCustomHex;
     public WidgetHome Placement { get; set; } = WidgetHome.Taskbar;
     /// <summary>Tatsächlich wirksamer Anzeigemodus: In der Taskleiste verhält sich das Widget wie „nur im Infobereich“.</summary>
     [JsonIgnore] public WidgetDisplayMode EffectiveMode => Placement == WidgetHome.Taskbar ? WidgetDisplayMode.TrayOnly : Mode;

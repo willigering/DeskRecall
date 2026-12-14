@@ -1,3 +1,3 @@
-Desk Control 2.3.4
+Desk Control 2.3.5
 
-Die Leiste in der Taskleiste ist jetzt genau so hoch wie die Taskleiste und schließt oben und unten bündig ab.
+Die Leiste in der Taskleiste nutzt standardmäßig die Windows-Akzentfarbe. Unter Einstellungen → Allgemein lässt sich eine Vorgabefarbe oder eine eigene Farbe (#RRGGBB) wählen. Die Nummernfelder sind jetzt quadratisch.

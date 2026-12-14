@@ -107,6 +107,23 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Farbe der Taskleisten-Leiste" />
+                                    <TextBlock Text="Standard ist die Windows-Farbe. Du kannst eine Vorgabe oder eine eigene Farbe (#RRGGBB) wählen." Style="{StaticResource DimText}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBox Width="90" Margin="0,0,8,0" Text="{Binding StripCustomColor, UpdateSourceTrigger=PropertyChanged}"
+                                             Visibility="{Binding IsCustomStripColor, Converter={StaticResource BoolToVis}}" />
+                                    <ComboBox Width="150" ItemsSource="{Binding StripColorOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding StripColor}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource SettingsCard}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Anzeigemodus" />
                                     <TextBlock Text="Ausklappbar, immer sichtbar, automatisch ausblenden oder nur im Infobereich." Style="{StaticResource DimText}" Margin="0,2,0,0" />
                                 </StackPanel>

@@ -150,9 +150,10 @@ public partial class App : Application
     {
         if (wanted && _taskbarStrip is null && _controller is not null && _services is not null)
         {
-            _taskbarStrip = new TaskbarStripWindow(_services.GetRequiredService<WidgetViewModel>(), _controller, () => _widget?.ToggleFromTray());
+            _taskbarStrip = new TaskbarStripWindow(_services.GetRequiredService<WidgetViewModel>(), _controller, _services.GetRequiredService<ISettingsService>(), () => _widget?.ToggleFromTray());
             _taskbarStrip.Show();
         }
+        else if (wanted) _taskbarStrip?.ApplyColor();
         else if (!wanted && _taskbarStrip is not null)
         {
             _taskbarStrip.Remove();

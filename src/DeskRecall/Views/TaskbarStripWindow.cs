@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DeskRecall.Core.Settings;
 using DeskRecall.Services;
 using DeskRecall.ViewModels;
 
@@ -39,7 +40,11 @@ public sealed class TaskbarStripWindow : Window
     private readonly StackPanel _panel = new() { Orientation = Orientation.Horizontal };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly List<(DesktopCardViewModel Card, Border Box, TextBlock Label)> _items = new();
-    private static readonly Brush ActiveBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8B, 0x6C, 0xF0)));
+    private readonly ISettingsService _settings;
+    private Brush _activeBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8B, 0x6C, 0xF0)));
+    private Brush _activeText = Brushes.White;
+    private DesktopCardViewModel? _activeCard;
+    private double _cell = 40;
     private static readonly Brush DimBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xB8, 0xB6, 0xC8)));
     private int _tick, _lastX = int.MinValue, _lastY = int.MinValue;
     private IntPtr _hwnd;
@@ -48,11 +53,12 @@ public sealed class TaskbarStripWindow : Window
 
     private void Highlight(DesktopCardViewModel active)
     {
+        _activeCard = active;
         foreach (var (card, box, label) in _items)
         {
             var on = ReferenceEquals(card, active);
-            box.Background = on ? ActiveBrush : Brushes.Transparent;
-            label.Foreground = on ? Brushes.White : DimBrush;
+            box.Background = on ? _activeBrush : Brushes.Transparent;
+            label.Foreground = on ? _activeText : DimBrush;
         }
     }
 
@@ -60,8 +66,9 @@ public sealed class TaskbarStripWindow : Window
     private string _signature = "";
     private bool _hiddenForFullscreen;
 
-    public TaskbarStripWindow(WidgetViewModel vm, AppController controller, Action toggleWidget)
+    public TaskbarStripWindow(WidgetViewModel vm, AppController controller, ISettingsService settings, Action toggleWidget)
     {
+        _settings = settings;
         _vm = vm; _controller = controller; _toggleWidget = toggleWidget;
         Title = "Desk Control Leiste";
         WindowStyle = WindowStyle.None;
@@ -84,7 +91,8 @@ public sealed class TaskbarStripWindow : Window
             // Abgerundete Ecken (Windows 11): DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2
             try { var round = 2; DwmSetWindowAttribute(h, 33, ref round, sizeof(int)); } catch { }
         };
-        Loaded += (_, _) => Rebuild(force: true);
+        Loaded += (_, _) => { ApplyColor(); Rebuild(force: true); };
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemColors;
         _controller.LiveStateChanged += OnLiveState;
         _controller.FullscreenChanged += OnFullscreen;
         _timer.Tick += (_, _) =>
@@ -98,6 +106,47 @@ public sealed class TaskbarStripWindow : Window
             _controller.StripUiActive = IsVisible;
             if (IsVisible) { _timer.Start(); _controller.MarkDirty(); } else _timer.Stop();
         };
+    }
+
+    private void OnSystemColors(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Color)
+            Dispatcher.BeginInvoke(() => ApplyColor());
+    }
+
+    /// <summary>Liest die gewählte Farbe (Windows-Akzentfarbe, Vorgabe oder eigene) und färbt den aktiven Desktop um.</summary>
+    public void ApplyColor()
+    {
+        var w = _settings.Current.Widget;
+        byte r = 0x8B, g = 0x6C, b = 0xF0;
+        if (w.StripColor == StripColors.System) { if (!TrySystemAccent(out r, out g, out b)) { r = 0x8B; g = 0x6C; b = 0xF0; } }
+        else if (w.StripColor == StripColors.Custom) { if (!StripColors.TryParseHex(w.StripCustomColor, out r, out g, out b)) { r = 0x8B; g = 0x6C; b = 0xF0; } }
+        else
+        {
+            var preset = StripColors.Presets.FirstOrDefault(p => p.Key == w.StripColor);
+            if (string.IsNullOrEmpty(preset.Hex) || !StripColors.TryParseHex(preset.Hex, out r, out g, out b)) { r = 0x8B; g = 0x6C; b = 0xF0; }
+        }
+        _activeBrush = Freeze(new SolidColorBrush(Color.FromRgb(r, g, b)));
+        _activeText = StripColors.NeedsDarkText(r, g, b) ? Freeze(new SolidColorBrush(Color.FromRgb(0x1C, 0x1B, 0x26))) : Brushes.White;
+        if (_activeCard is not null) Highlight(_activeCard);
+    }
+
+    private static bool TrySystemAccent(out byte r, out byte g, out byte b)
+    {
+        r = g = b = 0;
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
+            if (key?.GetValue("AccentColor") is int abgr) // 0xAABBGGRR
+            {
+                r = (byte)(abgr & 0xFF); g = (byte)((abgr >> 8) & 0xFF); b = (byte)((abgr >> 16) & 0xFF);
+                return true;
+            }
+            var c = SystemParameters.WindowGlassColor;
+            r = c.R; g = c.G; b = c.B;
+            return true;
+        }
+        catch { return false; }
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -126,6 +175,7 @@ public sealed class TaskbarStripWindow : Window
         _lastX = int.MinValue; // Größe kann sich geändert haben: Position neu setzen
         _panel.Children.Clear();
         _items.Clear();
+        _activeCard = cards.FirstOrDefault(c => c.IsActive);
         foreach (var card in cards)
         {
             var c = card;
@@ -133,9 +183,9 @@ public sealed class TaskbarStripWindow : Window
             {
                 Text = c.ShortNumber, FontSize = 13, FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = c.IsActive ? Brushes.White : DimBrush,
+                Foreground = c.IsActive ? _activeText : DimBrush,
             };
-            var b = MakeButton(label, c.IsActive ? ActiveBrush : Brushes.Transparent, c.DisplayName);
+            var b = MakeButton(label, c.IsActive ? _activeBrush : Brushes.Transparent, c.DisplayName);
             // sofort beim Drücken reagieren und die Hervorhebung ohne Wartezeit setzen
             b.MouseLeftButtonDown += (_, e) => { Highlight(c); _vm.SwitchDesktopCommand.Execute(c); e.Handled = true; };
             _items.Add((c, b, label));
@@ -158,7 +208,8 @@ public sealed class TaskbarStripWindow : Window
     {
         var b = new Border
         {
-            Width = 28, MinHeight = 20, Margin = new Thickness(0), CornerRadius = new CornerRadius(0), VerticalAlignment = VerticalAlignment.Stretch,
+            Width = 40,
+            MinHeight = 20, Margin = new Thickness(0), CornerRadius = new CornerRadius(0), VerticalAlignment = VerticalAlignment.Stretch,
             Background = background, Child = content, Cursor = Cursors.Hand, ToolTip = tip,
         };
         b.MouseEnter += (_, _) => { if (ReferenceEquals(b.Background, Brushes.Transparent)) b.Background = HoverBrush; };
@@ -180,6 +231,8 @@ public sealed class TaskbarStripWindow : Window
         if (Math.Abs(Height - wantHeight) > 0.5 || double.IsNaN(Height))
         {
             Height = wantHeight;
+            _cell = wantHeight; // quadratische Felder
+            foreach (var child in _panel.Children) if (child is Border cell) cell.Width = _cell;
             UpdateLayout();
             _lastX = int.MinValue;
         }
@@ -216,6 +269,7 @@ public sealed class TaskbarStripWindow : Window
         _controller.FullscreenChanged -= OnFullscreen;
         _controller.StripUiActive = false;
         _timer.Stop();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnSystemColors;
         Close();
     }
 }
