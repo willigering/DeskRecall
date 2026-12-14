@@ -27,6 +27,7 @@ public sealed class TaskbarStripWindow : Window
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? title);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);
     private const uint GW_HWNDPREV = 3;
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
@@ -80,6 +81,8 @@ public sealed class TaskbarStripWindow : Window
             var ex = GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
             SetWindowLongPtr(h, GWL_EXSTYLE, (IntPtr)(ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE));
             HwndSource.FromHwnd(h)?.AddHook(WndProc);
+            // Abgerundete Ecken (Windows 11): DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2
+            try { var round = 2; DwmSetWindowAttribute(h, 33, ref round, sizeof(int)); } catch { }
         };
         Loaded += (_, _) => Rebuild(force: true);
         _controller.LiveStateChanged += OnLiveState;
