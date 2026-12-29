@@ -14,15 +14,18 @@ Manager für virtuelle Desktops unter Windows 11. Wechsle zwischen deinen Arbeit
 
 Unter **Einstellungen → Fensterverteilung** gibt es eine Vorschau. Sind die Fenster desselben Programms im Profil auf mehrere Desktops verteilt, helfen Fenstertitel beim Zuordnen. Bei Bedarf kannst du unter **Programmregeln** einen Ziel-Desktop für ein Programm oder einen bestimmten Fenstertitel vorgeben. Diese Regeln haben Vorrang vor dem Profil.
 
-## Programme per + starten (neu in 2.4)
+## Programme per + starten (neu in 2.4, erweitert in 2.4.1)
 
-Klicke auf einer Desktop-Karte auf das **+**. Die Liste zeigt die Programme, die laut aktivem Profil und Programmregeln auf diesen Desktop gehören. Beim Profil „Standard“ zählt die zuletzt gespeicherte Sitzung.
+Jede Desktop-Karte hat oben ein **+**. Der frühere Link „+ Programm hinzufügen“ ist darin aufgegangen.
+
+Ein Klick auf **+** öffnet **Programme für …** mit dem Bereich **Häufig geöffnet**: bis zu sechs Programme, die auf diesem Desktop am häufigsten neu geöffnet wurden. Solange noch wenig gezählt wurde, füllt Desk Control die Liste mit Programmen aus dem aktiven Profil und den Programmregeln auf. Beim Profil „Standard“ zählt die zuletzt gespeicherte Sitzung.
 
 - Ein Klick auf ein Programm startet es und legt sein neues Fenster auf diesen Desktop. Andere offene Fenster bleiben, wo sie sind.
 - Ist es dort schon offen, steht **offen** daneben, und der Klick wechselt zum Fenster.
-- **Alle starten** öffnet nur die Programme, die auf diesem Desktop noch fehlen.
+- **Alle starten** öffnet nur die fehlenden Programme aus Profil und Regeln dieses Desktops.
+- **Weitere Programme** zeigt die übrigen Programme aus Profil und Regeln sowie die installierten Programme, mit Suchfeld. **Zuordnen** heftet ein Programm an diesen Desktop, so wie früher „+ Programm hinzufügen“. **Durchsuchen und zuordnen …** wählt eine .exe- oder .lnk-Datei. **Zurück** führt zur kurzen Liste.
 
-Von allein startet dabei nichts. Manche Programme erlauben nur ein Fenster. Läuft so ein Programm schon auf einem anderen Desktop, bleibt es dort, und die Liste zeigt einen Hinweis.
+Gezählt wird nur lokal im Datenordner von Desk Control: Programmkennung, Desktop, Anzahl und letzte Nutzung, keine Fenstertitel. Von allein startet nichts. Manche Programme erlauben nur ein Fenster. Läuft so ein Programm schon auf einem anderen Desktop, bleibt es dort, und die Liste zeigt einen Hinweis.
 
 ## Neue Fenster automatisch zuordnen
 

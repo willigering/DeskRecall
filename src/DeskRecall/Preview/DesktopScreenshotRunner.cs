@@ -39,10 +39,16 @@ internal static class DesktopScreenshotRunner
             s.Widget.Acrylic = false;
             s.Rules = new List<AppRule>
             {
-                new() { Name = "Firefox", ProcessName = "firefox", TargetDesktop = 1, ExecutablePath = @"C:\Program Files\Mozilla Firefox\firefox.exe" },
-                new() { Name = "Visual Studio Code", ProcessName = "code", TargetDesktop = 1, ExecutablePath = @"C:\Program Files\Microsoft VS Code\Code.exe" },
-                new() { Name = "Editor", ProcessName = "notepad", TargetDesktop = 2 },
-                new() { Name = "Spotify", ProcessName = "spotify", TargetDesktop = 2 },
+                new() { Name = "Editor", ProcessName = "notepad", TargetDesktop = 1, ExecutablePath = @"C:\windows\notepad.exe" },
+                new() { Name = "WordPad", ProcessName = "write", TargetDesktop = 1, ExecutablePath = @"C:\windows\system32\write.exe" },
+                new() { Name = "Internet Explorer", ProcessName = "iexplore", TargetDesktop = 1, ExecutablePath = @"C:\windows\system32\iexplore.exe" },
+                new() { Name = "Registrierungs-Editor", ProcessName = "regedit", TargetDesktop = 1, ExecutablePath = @"C:\windows\regedit.exe" },
+                new() { Name = "Wine-Konfiguration", ProcessName = "winecfg", TargetDesktop = 1, ExecutablePath = @"C:\windows\system32\winecfg.exe" },
+                new() { Name = "Systemsteuerung", ProcessName = "control", TargetDesktop = 1, ExecutablePath = @"C:\windows\system32\control.exe" },
+                new() { Name = "Minesweeper", ProcessName = "winemine", TargetDesktop = 1, ExecutablePath = @"C:\windows\system32\winemine.exe" },
+                new() { Name = "DirectX-Diagnose", ProcessName = "dxdiag", TargetDesktop = 1, ExecutablePath = @"C:\windows\system32\dxdiag.exe" },
+                new() { Name = "Systeminformationen", ProcessName = "msinfo32", TargetDesktop = 1, ExecutablePath = @"C:\windows\system32\msinfo32.exe" },
+                new() { Name = "Eingabeaufforderung", ProcessName = "cmd", TargetDesktop = 2, ExecutablePath = @"C:\windows\system32\cmd.exe" },
             };
         });
 
@@ -62,7 +68,9 @@ internal static class DesktopScreenshotRunner
         Save(widget, Path.Combine(outputDirectory, "09-desktop-karte-plus.png"));
 
         var card = vm.Cards[0];
+        if (Environment.GetEnvironmentVariable("DC_MORE") == "1") card.IsMoreOpen = true;
         vm.ToggleLaunchList(card);
+        if (Environment.GetEnvironmentVariable("DC_MORE") == "1") { card.IsMoreOpen = true; vm.RefreshMoreList(card); }
         // Beispielzustand: ein Programm ist auf diesem Desktop schon offen.
         if (card.LaunchPrograms.Count > 0) card.LaunchPrograms[0].IsOpen = true;
         Pump(800);
@@ -71,6 +79,16 @@ internal static class DesktopScreenshotRunner
             SaveComposite(widget, popup, child, Path.Combine(outputDirectory, "10-desktop-plus-liste.png"));
         else
             File.WriteAllText(Path.Combine(outputDirectory, "fehler.txt"), "Popup nicht gefunden. Karten: " + vm.Cards.Count + ", Einträge: " + card.LaunchPrograms.Count);
+
+        vm.ShowMoreProgramsAsync(card).GetAwaiter();
+        Pump(1500);
+        popup = FindPopup(widget);
+        if (popup?.Child is Visual moreChild)
+            try { SaveComposite(widget, popup, moreChild, Path.Combine(outputDirectory, "11-desktop-plus-weitere.png")); }
+            catch (Exception ex) { File.WriteAllText(Path.Combine(outputDirectory, "fehler-weitere.txt"), ex.ToString()); }
+        else
+            File.WriteAllText(Path.Combine(outputDirectory, "fehler-weitere.txt"), $"Popup offen: {card.IsLaunchOpen}, weitere: {card.IsMoreOpen}, Einträge: {card.MorePrograms.Count}, Hinweis: {card.MoreHint}");
+
 
         widget.Close();
     }

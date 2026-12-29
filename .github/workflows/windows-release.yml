@@ -98,6 +98,8 @@ jobs:
           Die portable Variante (`DeskControl-*-portable-win-x64.zip`) enthält die Laufzeit und benötigt keine Installation.
           Die kleine Variante (`DeskControl-*-win-x64.zip`) setzt die .NET 10 Desktop Runtime x64 voraus.
 
+          Neu in 2.4.1: Das + auf jeder Desktop-Karte fasst auch das frühere „+ Programm hinzufügen“ zusammen. Es zeigt unter „Häufig geöffnet“ die Programme, die auf diesem Desktop am häufigsten geöffnet werden. „Weitere Programme“ zeigt die übrigen Programme aus Profil und Regeln sowie die installierten Programme, mit Suche und „Zuordnen“. „Alle starten“ öffnet weiterhin nur die fehlenden Programme aus Profil und Regeln dieses Desktops.
+
           Neu in 2.4: Jede Desktop-Karte hat jetzt ein +. Es zeigt die Programme, die laut Profil und Programmregeln auf diesen Desktop gehören. Ein Klick startet ein Programm auf genau diesem Desktop oder wechselt zum Fenster, wenn es dort schon offen ist. „Alle starten“ öffnet nur die fehlenden Programme.
 
           Neu in 2.2.1: In den Ecken entscheidet sich das Widget eindeutig für eine Seite und springt nicht mehr zwischen zwei Rändern hin und her.

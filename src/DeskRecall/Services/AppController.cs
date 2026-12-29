@@ -1,3 +1,4 @@
+using System.IO;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
@@ -35,6 +36,9 @@ public sealed class AppController : IDisposable
     private readonly IDialogService _dialogs;
     private readonly ILogService _log;
     private readonly IconService _icons;
+    private readonly ProgramUsageTracker _usage;
+    private readonly ProgramUsageStore _usageStore;
+    private Timer? _usageSaveTimer;
     private readonly Dispatcher _ui;
     private const int MinUiRefreshMs = 250;
 
@@ -55,8 +59,12 @@ public sealed class AppController : IDisposable
     private CancellationTokenSource? _restoreCts;
 
     public AppController(ISettingsService settings, ISessionStore store, IProfileManager profiles, SessionRecorder recorder, WindowDistributor distributor,
-        IWindowManager windows, IVirtualDesktopService vd, IDialogService dialogs, ILogService log, IconService icons)
+        IWindowManager windows, IVirtualDesktopService vd, IDialogService dialogs, ILogService log, IconService icons,
+        AppDataPaths paths)
     {
+        _usageStore = new ProgramUsageStore(Path.Combine(paths.Root, "program-usage.json"));
+        _usage = new ProgramUsageTracker();
+        _usage.Load(_usageStore.Load());
         _settings = settings; _store = store; _profiles = profiles; _recorder = recorder; _distributor = distributor;
         _windows = windows; _vd = vd; _dialogs = dialogs; _log = log; _icons = icons;
         _ui = Application.Current.Dispatcher;
@@ -64,6 +72,8 @@ public sealed class AppController : IDisposable
     }
 
     public LiveState? Current { get; private set; }
+    /// <summary>Lokale Zählung, welche Programme auf welchem Desktop neu geöffnet werden.</summary>
+    public ProgramUsageTracker Usage => _usage;
     public event Action? LiveStateChanged;
     public event Action? StatusChanged;
     public event Action<bool>? FullscreenChanged;
@@ -99,7 +109,16 @@ public sealed class AppController : IDisposable
         _fullscreenTimer.Tick += (_, _) => CheckFullscreen();
         _fullscreenTimer.Start();
         ApplySettings();
+        _events.WindowDestroyed += hwnd => _usage.NoteDestroyed((long)hwnd);
+        _usageSaveTimer = new Timer(_ => SaveUsage(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         _ = RefreshAsync();
+    }
+
+    /// <summary>Schreibt die Zählung nur, wenn sich etwas geändert hat.</summary>
+    public void SaveUsage()
+    {
+        if (!_usage.IsDirty) return;
+        if (_usageStore.Save(_usage.Entries)) _usage.MarkSaved();
     }
 
     public void ApplySettings()
@@ -128,6 +147,7 @@ public sealed class AppController : IDisposable
 
     private async void OnWindowShown(IntPtr hwnd)
     {
+        _ = CountShownWindowAsync((long)hwnd);
         var settings = _settings.Current;
         if (!settings.General.AssignNewWindows && !settings.Rules.Any(r => r.Enabled && r.ApplyLive)) return;
         var handle = (long)hwnd;
@@ -154,6 +174,24 @@ public sealed class AppController : IDisposable
         }
         catch (Exception ex) { _log.Warn("Regeln", "Neues Fenster konnte nicht zugeordnet werden", ex); }
         finally { if (!assigned) _liveRuleHandled.Remove(handle); }
+    }
+
+    private async Task CountShownWindowAsync(long handle)
+    {
+        try
+        {
+            // Kurz warten, bis Windows das Fenster einem virtuellen Desktop zugeordnet hat.
+            await Task.Delay(1500);
+            if (_events is null || !_windows.IsAlive(handle)) return;
+            var state = Current;
+            var desktops = state?.Desktops ?? Array.Empty<DesktopInfo>();
+            var active = state?.CurrentDesktopId ?? _vd.GetCurrentDesktopId() ?? Guid.Empty;
+            var w = await Task.Run(() => _windows.EnumerateAppWindows(detailed: false).FirstOrDefault(x => x.Handle == handle));
+            if (w is null) return;
+            if (w.DesktopId == Guid.Empty && _vd.GetWindowDesktopId(handle) is { } id) w.DesktopId = id;
+            _usage.NoteShown(w, desktops, active, DateTimeOffset.Now);
+        }
+        catch (Exception ex) { _log.Debug(Src, "Programmzählung fehlgeschlagen: " + ex.Message); }
     }
 
     private void RequestFullscreenCheck()
@@ -253,6 +291,8 @@ public sealed class AppController : IDisposable
 
             var skipUi = UnchangedForUi(previous, state.Desktops, state.CurrentDesktopId, state.Windows);
             Current = state;
+            try { _usage.Observe(state.Windows, state.Desktops, state.CurrentDesktopId ?? Guid.Empty, DateTimeOffset.Now); }
+            catch (Exception ex) { _log.Debug(Src, "Programmzählung fehlgeschlagen: " + ex.Message); }
             LastRefreshWindowCount = state.Windows.Count;
             LastRefreshSkippedUi = skipUi;
             if (!skipUi)
@@ -497,5 +537,7 @@ public sealed class AppController : IDisposable
         _uiDebouncer?.Dispose();
         _saveTimer?.Dispose();
         _fullscreenTimer?.Stop();
+        _usageSaveTimer?.Dispose();
+        SaveUsage();
     }
 }

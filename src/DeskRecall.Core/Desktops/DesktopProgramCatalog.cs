@@ -44,7 +44,7 @@ public sealed class DesktopProgram
 public static class DesktopProgramCatalog
 {
     public const string EmptyHint =
-        "Für diesen Desktop sind noch keine Programme hinterlegt. Ordne Programme über „+ Programm hinzufügen“ zu " +
+        "Für diesen Desktop sind noch keine Programme hinterlegt. Ordne Programme über „Weitere Programme“ und das Stecknadel-Symbol zu " +
         "oder speichere die aktuelle Anordnung mit „Profil speichern“ als Profil.";
 
     public static string KeyOf(string? processName, string? executablePath, string? aumid, AppKind kind)

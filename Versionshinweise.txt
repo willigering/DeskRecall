@@ -1,3 +1,7 @@
+Desk Control 2.4.1
+
+Das + auf jeder Desktop-Karte fasst jetzt auch das frühere „+ Programm hinzufügen“ zusammen. Es zeigt unter „Häufig geöffnet“ die Programme, die auf diesem Desktop am häufigsten geöffnet werden. „Weitere Programme“ zeigt die übrigen Programme aus Profil und Regeln sowie die installierten Programme, mit Suche und „Zuordnen“. „Alle starten“ öffnet weiterhin nur die fehlenden Programme aus Profil und Regeln dieses Desktops.
+
 Desk Control 2.4.0
 
 Jede Desktop-Karte hat jetzt ein +. Es zeigt die Programme, die laut Profil und Programmregeln auf diesen Desktop gehören. Ein Klick startet ein Programm auf genau diesem Desktop oder wechselt zum Fenster, wenn es dort schon offen ist. „Alle starten“ öffnet nur die fehlenden Programme.

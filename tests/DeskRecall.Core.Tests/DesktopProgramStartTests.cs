@@ -75,7 +75,7 @@ public class DesktopProgramCatalogTests
     {
         var list = DesktopProgramCatalog.Build(Vd.Desktops[2], Profile(Saved("firefox", 0)), Array.Empty<AppRule>(), Vd.Desktops, Array.Empty<WindowRecord>(), Vd.Desktops[0].Id);
         Assert.Empty(list);
-        Assert.Contains("Programm hinzufügen", DesktopProgramCatalog.EmptyHint);
+        Assert.Contains("Weitere Programme", DesktopProgramCatalog.EmptyHint);
     }
 }
 

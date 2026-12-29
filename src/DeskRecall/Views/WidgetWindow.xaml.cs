@@ -517,6 +517,112 @@ public partial class WidgetWindow : Window
         if (Ctx<DesktopCardViewModel>(sender) is { } card) await _vm.StartAllLaunchProgramsAsync(card);
     }
 
+    private async void ShowMorePrograms_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<DesktopCardViewModel>(sender) is { } card) await _vm.ShowMoreProgramsAsync(card);
+    }
+
+    private void BackToFrequent_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<DesktopCardViewModel>(sender) is { } card) _vm.BackToFrequent(card);
+        LeaveKeyboardModeIfIdle();
+    }
+
+    private void AssignProgram_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<LaunchProgramViewModel>(sender) is { } row) _vm.AssignProgram(row);
+    }
+
+    private void BrowseAssign_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<DesktopCardViewModel>(sender) is { } card) _vm.BrowseAndAssign(card);
+    }
+
+    private void LaunchSearch_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // Das Widget nimmt sonst keinen Fokus (WS_EX_NOACTIVATE) – wie beim Umbenennen kurz aktivierbar machen.
+        if (sender is TextBox box)
+        {
+            EnterKeyboardMode();
+            box.Focus();
+        }
+    }
+
+    private void LaunchSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (Ctx<DesktopCardViewModel>(sender) is { } card) _vm.RefreshMoreList(card);
+    }
+
+    /// <summary>
+    /// Setzt die Programmliste neben das +, vollständig innerhalb der Arbeitsfläche des Monitors,
+    /// an dem das Widget gerade sitzt – egal an welchem der vier Bildschirmränder.
+    /// </summary>
+    public CustomPopupPlacement[] PlaceLaunchPopup(Size popupSize, Size targetSize, Point offset)
+    {
+        var x = targetSize.Width - popupSize.Width;
+        var y = targetSize.Height + 4;
+        try
+        {
+            if (FindLaunchButton() is { } button)
+            {
+                var dpi = VisualTreeHelper.GetDpi(button);
+                var origin = button.PointToScreen(new Point(0, 0));
+                var area = MonitorWorkArea(origin);
+                var left = origin.X + x * dpi.DpiScaleX;
+                var top = origin.Y + y * dpi.DpiScaleY;
+                var w = popupSize.Width * dpi.DpiScaleX;
+                var h = popupSize.Height * dpi.DpiScaleY;
+                if (top + h > area.Bottom) top = origin.Y - h - 4 * dpi.DpiScaleY;
+                if (top < area.Top) top = area.Top;
+                if (left + w > area.Right) left = area.Right - w;
+                if (left < area.Left) left = area.Left;
+                x = (left - origin.X) / dpi.DpiScaleX;
+                y = (top - origin.Y) / dpi.DpiScaleY;
+            }
+        }
+        catch { }
+        return new[] { new CustomPopupPlacement(new Point(x, y), PopupPrimaryAxis.None) };
+    }
+
+    private Button? FindLaunchButton()
+    {
+        foreach (var card in _vm.Cards.Where(c => c.IsLaunchOpen))
+        {
+            if (CardsList.ItemContainerGenerator.ContainerFromItem(card) is DependencyObject container && FindChild<Button>(container, b => b.Name == "LaunchButton") is { } b)
+                return b;
+        }
+        return null;
+    }
+
+    private static T? FindChild<T>(DependencyObject root, Func<T, bool> predicate) where T : DependencyObject
+    {
+        var n = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < n; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T t && predicate(t)) return t;
+            if (FindChild(child, predicate) is { } found) return found;
+        }
+        return null;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    private static RECT MonitorWorkArea(Point screenPoint)
+    {
+        var mon = MonitorFromPoint(new POINT { X = (int)screenPoint.X, Y = (int)screenPoint.Y }, 2);
+        var info = new MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
+        if (mon != IntPtr.Zero && GetMonitorInfo(mon, ref info)) return info.rcWork;
+        return new RECT { Left = 0, Top = 0, Right = (int)SystemParameters.PrimaryScreenWidth, Bottom = (int)SystemParameters.PrimaryScreenHeight };
+    }
+
     // ------------------------------------------------------------ Karten
 
     private static T? Ctx<T>(object sender) where T : class => (sender as FrameworkElement)?.DataContext as T;

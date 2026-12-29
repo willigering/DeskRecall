@@ -147,6 +147,15 @@ public sealed class DesktopCardViewModel : ObservableObject
     public bool HasLaunchPrograms { get => _hasLaunchPrograms; set => Set(ref _hasLaunchPrograms, value); }
     public string? LaunchHint { get => _launchHint; set => Set(ref _launchHint, value); }
     public string? LaunchStatus { get => _launchStatus; set => Set(ref _launchStatus, value); }
+    private bool _isMoreOpen;
+    private string _moreSearch = "";
+    private string? _moreHint;
+    /// <summary>Programme aus Profil und Regeln dieses Desktops – Grundlage für „Alle starten“.</summary>
+    public List<DesktopProgram> ProfilePrograms { get; set; } = new();
+    public ObservableCollection<LaunchProgramViewModel> MorePrograms { get; } = new();
+    public bool IsMoreOpen { get => _isMoreOpen; set => Set(ref _isMoreOpen, value); }
+    public string MoreSearch { get => _moreSearch; set => Set(ref _moreSearch, value ?? ""); }
+    public string? MoreHint { get => _moreHint; set => Set(ref _moreHint, value); }
     private int _notifiedAppCount = int.MinValue;
     private bool _notifiedEmpty = true, _notifiedArrangement;
     public void NotifyApps()
@@ -172,6 +181,10 @@ public sealed class LaunchProgramViewModel : ObservableObject
     public string ToolTipText => IsOpen
         ? $"{Name} ist auf diesem Desktop offen – Klick wechselt zum Fenster"
         : $"{Name} auf diesem Desktop starten";
+    private bool _isAssigned;
+    /// <summary>Diesem Desktop bereits fest zugeordnet (angeheftet).</summary>
+    public bool IsAssigned { get => _isAssigned; set => Set(ref _isAssigned, value); }
+    public InstalledAppEntry? Installed { get; init; }
 }
 
 public sealed class HistoryItemViewModel
@@ -921,33 +934,142 @@ public sealed class WidgetViewModel : ObservableObject
         return live ?? new DesktopInfo { Id = card.Id, Index = card.Index, Name = card.Name };
     }
 
-    /// <summary>Liste neu aufbauen: Profil + Programmregeln, ohne Doppelte, mit „offen“-Kennzeichnung.</summary>
-    public void RefreshLaunchList(DesktopCardViewModel card)
+    private List<DesktopProgram> BuildProfilePrograms(DesktopCardViewModel card)
     {
         var state = _controller.Current;
         var desktops = state?.Desktops ?? Array.Empty<DesktopInfo>();
-        var target = DesktopOf(card);
-        List<DesktopProgram> programs;
         try
         {
-            programs = DesktopProgramCatalog.Build(target, ActiveProfileSnapshot(), _settings.Current.Rules, desktops,
+            return DesktopProgramCatalog.Build(DesktopOf(card), ActiveProfileSnapshot(), _settings.Current.Rules, desktops,
                 state?.Windows ?? Array.Empty<WindowRecord>(), state?.CurrentDesktopId ?? Guid.Empty);
         }
         catch (Exception ex)
         {
             _log.Warn("Programmstart", "Programmliste konnte nicht erstellt werden", ex);
-            programs = new List<DesktopProgram>();
+            return new List<DesktopProgram>();
+        }
+    }
+
+    private void MarkOpenNow(DesktopCardViewModel card, List<DesktopProgram> programs)
+    {
+        var state = _controller.Current;
+        if (state is null) return;
+        DesktopProgramCatalog.MarkOpen(programs, DesktopOf(card), state.Windows, state.CurrentDesktopId ?? Guid.Empty);
+    }
+
+    private LaunchProgramViewModel Row(DesktopCardViewModel card, DesktopProgram p, InstalledAppEntry? installed = null)
+    {
+        var row = new LaunchProgramViewModel { Program = p, Card = card, IsOpen = p.IsOpen, Installed = installed };
+        try { row.Icon = _icons.ForPath(p.IconPath ?? p.ExecutablePath, p.AppUserModelId); } catch { }
+        var assigned = PinnedApps.ForDesktop(_settings.Current.Rules, card.Index + 1)
+            .Any(r => DesktopProgramCatalog.KeyOf(r) == p.Key);
+        row.IsAssigned = assigned;
+        return row;
+    }
+
+    /// <summary>Kurze Liste „Häufig geöffnet“, aufgefüllt aus Profil und Regeln.</summary>
+    public void RefreshLaunchList(DesktopCardViewModel card)
+    {
+        var programs = BuildProfilePrograms(card);
+        card.ProfilePrograms = programs;
+        var target = DesktopOf(card);
+        List<DesktopProgram> frequent;
+        try
+        {
+            frequent = FrequentPrograms.Frequent(_controller.Usage.TopFor(target, FrequentPrograms.MaxFrequent), programs);
+            MarkOpenNow(card, frequent);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Programmstart", "Häufig geöffnete Programme konnten nicht ermittelt werden", ex);
+            frequent = programs.Take(FrequentPrograms.MaxFrequent).ToList();
         }
 
         card.LaunchPrograms.Clear();
-        foreach (var p in programs)
+        foreach (var p in frequent) card.LaunchPrograms.Add(Row(card, p));
+        card.HasLaunchPrograms = frequent.Count > 0;
+        card.LaunchHint = frequent.Count == 0 ? DesktopProgramCatalog.EmptyHint : null;
+        if (card.IsMoreOpen) RefreshMoreList(card);
+    }
+
+    private IReadOnlyList<InstalledAppEntry> _installedCache = Array.Empty<InstalledAppEntry>();
+    private bool _installedLoading;
+
+    private async Task EnsureInstalledAsync()
+    {
+        if (_installedLoading || _installedCache.Count > 0) return;
+        _installedLoading = true;
+        try { _installedCache = await _apps.ListAsync(); }
+        catch (Exception ex) { _log.Warn("Programmstart", "Installierte Programme konnten nicht gelesen werden", ex); }
+        finally { _installedLoading = false; }
+    }
+
+    public void RefreshMoreList(DesktopCardViewModel card)
+    {
+        var frequent = card.LaunchPrograms.Select(r => r.Program).ToList();
+        List<DesktopProgram> more;
+        try { more = FrequentPrograms.More(frequent, card.ProfilePrograms, _installedCache, card.MoreSearch); }
+        catch (Exception ex)
         {
-            var row = new LaunchProgramViewModel { Program = p, Card = card, IsOpen = p.IsOpen };
-            try { row.Icon = _icons.ForPath(p.IconPath ?? p.ExecutablePath, p.AppUserModelId); } catch { }
-            card.LaunchPrograms.Add(row);
+            _log.Warn("Programmstart", "Weitere Programme konnten nicht ermittelt werden", ex);
+            more = new List<DesktopProgram>();
         }
-        card.HasLaunchPrograms = programs.Count > 0;
-        card.LaunchHint = programs.Count == 0 ? DesktopProgramCatalog.EmptyHint : null;
+        MarkOpenNow(card, more);
+        card.MorePrograms.Clear();
+        foreach (var p in more) card.MorePrograms.Add(Row(card, p));
+        card.MoreHint = more.Count > 0 ? null
+            : string.IsNullOrWhiteSpace(card.MoreSearch)
+                ? (_installedLoading ? "Programme werden geladen …" : "Keine weiteren Programme gefunden. Über „Durchsuchen und zuordnen …“ lässt sich eine Programmdatei wählen.")
+                : "Keine Treffer.";
+    }
+
+    public async Task ShowMoreProgramsAsync(DesktopCardViewModel card)
+    {
+        card.MoreSearch = "";
+        card.IsMoreOpen = true;
+        card.LaunchStatus = null;
+        RefreshMoreList(card);
+        await EnsureInstalledAsync();
+        if (card.IsMoreOpen) RefreshMoreList(card);
+    }
+
+    public void BackToFrequent(DesktopCardViewModel card)
+    {
+        card.IsMoreOpen = false;
+        card.MoreSearch = "";
+    }
+
+    /// <summary>Ordnet ein Programm aus „Weitere Programme“ diesem Desktop zu (wie früher „+ Programm hinzufügen“).</summary>
+    public void AssignProgram(LaunchProgramViewModel row)
+    {
+        var p = row.Program;
+        var entry = row.Installed ?? new InstalledAppEntry(
+            p.DisplayName,
+            p.ExecutablePath,
+            null,
+            p.AppUserModelId,
+            null, null,
+            p.IconPath,
+            p.IsStoreApp);
+        PinEntry(entry, row.Card);
+        row.Card.LaunchStatus = $"{p.DisplayName} ist jetzt {row.Card.DisplayName} zugeordnet.";
+        RefreshLaunchList(row.Card);
+    }
+
+    /// <summary>„Durchsuchen und zuordnen …“: Datei wählen und diesem Desktop zuordnen.</summary>
+    public void BrowseAndAssign(DesktopCardViewModel card)
+    {
+        var path = _dialogs.OpenFile("Programm wählen", "Programme und Verknüpfungen|*.exe;*.lnk|Programme (*.exe)|*.exe|Verknüpfungen (*.lnk)|*.lnk");
+        if (string.IsNullOrWhiteSpace(path)) return;
+        var entry = ResolveDropped(path);
+        if (entry is null)
+        {
+            card.LaunchStatus = "Bitte eine ausführbare Datei (.exe) oder eine Verknüpfung (.lnk) wählen.";
+            return;
+        }
+        PinEntry(entry, card);
+        card.LaunchStatus = $"{entry.Name} ist jetzt {card.DisplayName} zugeordnet.";
+        RefreshLaunchList(card);
     }
 
     public void ToggleLaunchList(DesktopCardViewModel card)
@@ -957,6 +1079,8 @@ public sealed class WidgetViewModel : ObservableObject
         if (open)
         {
             card.LaunchStatus = null;
+            card.IsMoreOpen = false;
+            card.MoreSearch = "";
             RefreshLaunchList(card);
         }
         card.IsLaunchOpen = open;
@@ -997,7 +1121,7 @@ public sealed class WidgetViewModel : ObservableObject
         try
         {
             RefreshLaunchList(card);
-            var missing = DesktopProgramCatalog.Missing(card.LaunchPrograms.Select(r => r.Program));
+            var missing = DesktopProgramCatalog.Missing(card.ProfilePrograms);
             if (missing.Count == 0)
             {
                 card.LaunchStatus = "Alle Programme für diesen Desktop sind schon offen.";
