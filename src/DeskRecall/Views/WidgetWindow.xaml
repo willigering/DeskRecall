@@ -193,6 +193,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Ellipse x:Name="ActiveDot" Width="6" Height="6" Fill="{StaticResource AccentLightBrush}" Margin="0,0,7,0" VerticalAlignment="Center" Visibility="Collapsed" />
                         <TextBlock x:Name="Num" Grid.Column="1" Text="{Binding Number}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextFaintBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -204,7 +205,54 @@
                         <Border Grid.Column="3" CornerRadius="9" Background="{StaticResource HoverBrush}" MinWidth="22" Height="18" Padding="6,0" Margin="6,0,2,0" VerticalAlignment="Center" ToolTip="Programme auf diesem Desktop">
                             <TextBlock x:Name="CountText" Text="{Binding AppCount}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <Button x:Name="Chevron" Grid.Column="4" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10" Content="&#xE70E;"
+                        <Button x:Name="LaunchButton" Grid.Column="4" Style="{StaticResource IconButton}" Width="26" Height="24" Margin="2,0,0,0"
+                                Click="LaunchPlus_Click" ToolTip="Programme für diesen Desktop starten">
+                            <TextBlock Text="+" FontFamily="{StaticResource UiFont}" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource AccentLightBrush}" Margin="0,-3,0,0" />
+                        </Button>
+                        <Popup x:Name="LaunchPopup" Grid.Column="4" PlacementTarget="{Binding ElementName=LaunchButton}" Placement="Bottom" HorizontalOffset="-200"
+                               AllowsTransparency="True" StaysOpen="False" PopupAnimation="None" IsOpen="{Binding IsLaunchOpen, Mode=TwoWay}">
+                            <Border Width="272" MaxHeight="420" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="1" CornerRadius="10" Padding="10">
+                                <StackPanel>
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="4,0,4,8">
+                                        <Run Text="Programme für" /><Run Text=" " /><Run Text="{Binding DisplayName, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Height="36" Margin="0,0,0,6"
+                                            Click="StartAllPrograms_Click" ToolTip="Startet nur die Programme, die auf diesem Desktop noch fehlen"
+                                            Visibility="{Binding HasLaunchPrograms, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Alle starten" FontSize="14.5" FontWeight="SemiBold" />
+                                    </Button>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="280" Focusable="False">
+                                        <ItemsControl ItemsSource="{Binding LaunchPrograms}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:LaunchProgramViewModel}">
+                                                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,6" Margin="0,1"
+                                                            Click="LaunchProgram_Click" ToolTip="{Binding ToolTipText}">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Image Source="{Binding Icon}" Width="22" Height="22" Margin="0,0,10,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" />
+                                                            <Border Grid.Column="2" CornerRadius="8" Background="{StaticResource HoverBrush}" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="offen" FontSize="12.5" Foreground="{StaticResource GreenBrush}" />
+                                                            </Border>
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock Text="{Binding LaunchHint}" FontSize="13.5" LineHeight="19" TextWrapping="Wrap" Margin="4,2,4,2" Foreground="{StaticResource TextDimBrush}"
+                                               Visibility="{Binding LaunchHint, Converter={StaticResource NullToVis}}" />
+                                    <TextBlock Text="{Binding LaunchStatus}" FontSize="13.5" LineHeight="19" TextWrapping="Wrap" Margin="4,6,4,0" Foreground="{StaticResource TextBrush}"
+                                               Visibility="{Binding LaunchStatus, Converter={StaticResource NullToVis}}" />
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                        <Button x:Name="Chevron" Grid.Column="5" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10" Content="&#xE70E;"
                                 Command="{Binding DataContext.ToggleCardCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                 ToolTip="Ein-/Ausklappen" />
                     </Grid>

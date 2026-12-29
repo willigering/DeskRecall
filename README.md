@@ -14,6 +14,16 @@ Manager für virtuelle Desktops unter Windows 11. Wechsle zwischen deinen Arbeit
 
 Unter **Einstellungen → Fensterverteilung** gibt es eine Vorschau. Sind die Fenster desselben Programms im Profil auf mehrere Desktops verteilt, helfen Fenstertitel beim Zuordnen. Bei Bedarf kannst du unter **Programmregeln** einen Ziel-Desktop für ein Programm oder einen bestimmten Fenstertitel vorgeben. Diese Regeln haben Vorrang vor dem Profil.
 
+## Programme per + starten (neu in 2.4)
+
+Klicke auf einer Desktop-Karte auf das **+**. Die Liste zeigt die Programme, die laut aktivem Profil und Programmregeln auf diesen Desktop gehören. Beim Profil „Standard“ zählt die zuletzt gespeicherte Sitzung.
+
+- Ein Klick auf ein Programm startet es und legt sein neues Fenster auf diesen Desktop. Andere offene Fenster bleiben, wo sie sind.
+- Ist es dort schon offen, steht **offen** daneben, und der Klick wechselt zum Fenster.
+- **Alle starten** öffnet nur die Programme, die auf diesem Desktop noch fehlen.
+
+Von allein startet dabei nichts. Manche Programme erlauben nur ein Fenster. Läuft so ein Programm schon auf einem anderen Desktop, bleibt es dort, und die Liste zeigt einen Hinweis.
+
 ## Neue Fenster automatisch zuordnen
 
 Aktiviere unter **Einstellungen → Fensterverteilung** die Option **Neue Fenster nach aktivem Profil zuordnen** und wähle ein benanntes Profil. Solange Desk Control läuft, kann Windows ein selbst geöffnetes Fenster kurz auf dem aktuellen Desktop anzeigen, bevor Desk Control es verschiebt.

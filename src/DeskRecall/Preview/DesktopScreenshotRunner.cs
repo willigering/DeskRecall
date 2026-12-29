@@ -1,0 +1,158 @@
+﻿using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using DeskRecall.Core.Logging;
+using DeskRecall.Core.Models;
+using DeskRecall.Core.Rules;
+using DeskRecall.Core.Settings;
+using DeskRecall.Core.Storage;
+using DeskRecall.Services;
+using DeskRecall.ViewModels;
+using DeskRecall.Views;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DeskRecall.Preview;
+
+/// <summary>
+/// Bilder der Desktop-Karten mit Plus und der geöffneten Programmliste (DeskRecall.exe --desktop-screenshots &lt;Ordner&gt;).
+/// Nutzt einen eigenen Datenordner im Temp-Verzeichnis und startet keine Hooks.
+/// </summary>
+internal static class DesktopScreenshotRunner
+{
+    public static void Run(string outputDirectory)
+    {
+        Directory.CreateDirectory(outputDirectory);
+        var dataDir = Path.Combine(Path.GetTempPath(), "deskcontrol-desktop-vorschau");
+        if (Directory.Exists(dataDir)) Directory.Delete(dataDir, true);
+        var paths = new AppDataPaths(dataDir);
+        paths.EnsureCreated();
+        var log = new LoggingService(paths.Logs);
+        var services = App.ConfigureServices(paths, log);
+        var settings = services.GetRequiredService<ISettingsService>();
+        settings.Update(s =>
+        {
+            s.Widget.Placement = WidgetHome.Floating;
+            s.Widget.Mode = WidgetDisplayMode.AlwaysExpanded;
+            s.Widget.Acrylic = false;
+            s.Rules = new List<AppRule>
+            {
+                new() { Name = "Firefox", ProcessName = "firefox", TargetDesktop = 1, ExecutablePath = @"C:\Program Files\Mozilla Firefox\firefox.exe" },
+                new() { Name = "Visual Studio Code", ProcessName = "code", TargetDesktop = 1, ExecutablePath = @"C:\Program Files\Microsoft VS Code\Code.exe" },
+                new() { Name = "Editor", ProcessName = "notepad", TargetDesktop = 2 },
+                new() { Name = "Spotify", ProcessName = "spotify", TargetDesktop = 2 },
+            };
+        });
+
+        var widget = services.GetRequiredService<WidgetWindow>();
+        widget.ShowActivated = false;
+        widget.Show();
+        Pump(1500);
+
+        var vm = (WidgetViewModel)widget.DataContext;
+        if (vm.Cards.Count == 0)
+        {
+            vm.Cards.Add(new DesktopCardViewModel { Id = Guid.NewGuid(), Index = 0, Name = "Arbeit", IsActive = true });
+            vm.Cards.Add(new DesktopCardViewModel { Id = Guid.NewGuid(), Index = 1, Name = "Privat" });
+        }
+        Pump(500);
+        widget.UpdateLayout();
+        Save(widget, Path.Combine(outputDirectory, "09-desktop-karte-plus.png"));
+
+        var card = vm.Cards[0];
+        vm.ToggleLaunchList(card);
+        // Beispielzustand: ein Programm ist auf diesem Desktop schon offen.
+        if (card.LaunchPrograms.Count > 0) card.LaunchPrograms[0].IsOpen = true;
+        Pump(800);
+        var popup = FindPopup(widget);
+        if (popup?.Child is Visual child)
+            SaveComposite(widget, popup, child, Path.Combine(outputDirectory, "10-desktop-plus-liste.png"));
+        else
+            File.WriteAllText(Path.Combine(outputDirectory, "fehler.txt"), "Popup nicht gefunden. Karten: " + vm.Cards.Count + ", Einträge: " + card.LaunchPrograms.Count);
+
+        widget.Close();
+    }
+
+    static System.Windows.Controls.Primitives.Popup? FindPopup(DependencyObject root)
+    {
+        if (root is System.Windows.Controls.Primitives.Popup p && p.Name == "LaunchPopup" && p.IsOpen) return p;
+        var n = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < n; i++)
+        {
+            var found = FindPopup(VisualTreeHelper.GetChild(root, i));
+            if (found is not null) return found;
+        }
+        if (root is FrameworkElement fe)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(fe).OfType<DependencyObject>())
+            {
+                if (child is System.Windows.Controls.Primitives.Popup lp && lp.Name == "LaunchPopup" && lp.IsOpen) return lp;
+            }
+        }
+        return null;
+    }
+
+    static void Save(Window w, string path)
+    {
+        var content = (FrameworkElement)w.Content;
+        var width = (int)Math.Ceiling(content.ActualWidth) + 20;
+        var height = (int)Math.Ceiling(content.ActualHeight) + 20;
+        var rtb = new RenderTargetBitmap(Math.Max(1, width), Math.Max(1, height), 96, 96, PixelFormats.Pbgra32);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x2A, 0x2F, 0x45)), null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new VisualBrush(content), null, new Rect(10, 10, content.ActualWidth, content.ActualHeight));
+        }
+        rtb.Render(dv);
+        Write(rtb, path);
+    }
+
+    static void SaveComposite(Window w, System.Windows.Controls.Primitives.Popup popup, Visual child, string path)
+    {
+        var content = (FrameworkElement)w.Content;
+        var pc = (FrameworkElement)child;
+        var origin = pc.PointToScreen(new Point(0, 0));
+        var winOrigin = content.PointToScreen(new Point(0, 0));
+        var dx = (origin.X - winOrigin.X) / VisualTreeHelper.GetDpi(content).DpiScaleX;
+        var dy = (origin.Y - winOrigin.Y) / VisualTreeHelper.GetDpi(content).DpiScaleY;
+        var left = Math.Min(0, dx);
+        var top = Math.Min(0, dy);
+        var right = Math.Max(content.ActualWidth, dx + pc.ActualWidth);
+        var bottom = Math.Max(content.ActualHeight, dy + pc.ActualHeight);
+        var width = (int)Math.Ceiling(right - left) + 20;
+        var height = (int)Math.Ceiling(bottom - top) + 20;
+        var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x2A, 0x2F, 0x45)), null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new VisualBrush(content), null, new Rect(10 - left, 10 - top, content.ActualWidth, content.ActualHeight));
+            dc.DrawRectangle(new VisualBrush(pc), null, new Rect(10 + dx - left, 10 + dy - top, pc.ActualWidth, pc.ActualHeight));
+        }
+        rtb.Render(dv);
+        Write(rtb, path);
+    }
+
+    static void Write(BitmapSource bmp, string path)
+    {
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+
+    static void Pump(int ms)
+    {
+        var end = Environment.TickCount64 + ms;
+        while (Environment.TickCount64 < end)
+        {
+            var frame = new DispatcherFrame();
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, () => frame.Continue = false);
+            Dispatcher.PushFrame(frame);
+            Thread.Sleep(20);
+        }
+    }
+}

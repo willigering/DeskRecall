@@ -138,6 +138,15 @@ public sealed class DesktopCardViewModel : ObservableObject
     public int AppCount => Apps.Count;
     public bool IsEmpty => Apps.Count == 0;
     public bool HasArrangement => Apps.Any(a => a.IsRunning);
+
+    // Plus: Programme für diesen Desktop starten
+    private bool _isLaunchOpen, _hasLaunchPrograms;
+    private string? _launchHint, _launchStatus;
+    public ObservableCollection<LaunchProgramViewModel> LaunchPrograms { get; } = new();
+    public bool IsLaunchOpen { get => _isLaunchOpen; set => Set(ref _isLaunchOpen, value); }
+    public bool HasLaunchPrograms { get => _hasLaunchPrograms; set => Set(ref _hasLaunchPrograms, value); }
+    public string? LaunchHint { get => _launchHint; set => Set(ref _launchHint, value); }
+    public string? LaunchStatus { get => _launchStatus; set => Set(ref _launchStatus, value); }
     private int _notifiedAppCount = int.MinValue;
     private bool _notifiedEmpty = true, _notifiedArrangement;
     public void NotifyApps()
@@ -149,6 +158,20 @@ public sealed class DesktopCardViewModel : ObservableObject
         if (empty != _notifiedEmpty) { _notifiedEmpty = empty; OnPropertyChanged(nameof(IsEmpty)); }
         if (has != _notifiedArrangement) { _notifiedArrangement = has; OnPropertyChanged(nameof(HasArrangement)); }
     }
+}
+
+/// <summary>Eintrag in der Liste „Programme für …“ (Plus auf einer Desktop-Karte).</summary>
+public sealed class LaunchProgramViewModel : ObservableObject
+{
+    private bool _isOpen;
+    public required DesktopProgram Program { get; init; }
+    public required DesktopCardViewModel Card { get; init; }
+    public string Name => Program.DisplayName;
+    public ImageSource? Icon { get; set; }
+    public bool IsOpen { get => _isOpen; set { if (Set(ref _isOpen, value)) OnPropertyChanged(nameof(ToolTipText)); } }
+    public string ToolTipText => IsOpen
+        ? $"{Name} ist auf diesem Desktop offen – Klick wechselt zum Fenster"
+        : $"{Name} auf diesem Desktop starten";
 }
 
 public sealed class HistoryItemViewModel
@@ -182,6 +205,9 @@ public sealed class WidgetViewModel : ObservableObject
     private readonly HashSet<long> _expandedWindowTabs = new();
     private readonly TabService _tabs;
     private readonly TabAliasStore _aliases;
+    private readonly DesktopProgramStarter _starter;
+    private readonly IVirtualDesktopService _vd;
+    private bool _launchBusy;
     private bool _tabRefreshQueued;
 
     private bool _isExpanded = true;
@@ -191,8 +217,11 @@ public sealed class WidgetViewModel : ObservableObject
 
     public WidgetViewModel(AppController controller, DesktopManager desktops, ISettingsService settings, ISessionStore store,
         IProfileManager profiles, IDialogService dialogs, IconService icons, ILogService log,
-        IInstalledAppSource apps, UpdateController updates, TabService tabs, TabAliasStore aliases)
+        IInstalledAppSource apps, UpdateController updates, TabService tabs, TabAliasStore aliases,
+        IWindowManager windows, IVirtualDesktopService vd, IProcessManager processes)
     {
+        _vd = vd;
+        _starter = new DesktopProgramStarter(windows, vd, processes, SystemClock.Instance, log);
         _tabs = tabs; _aliases = aliases;
         _tabs.Changed += QueueTabRefresh;
         _aliases.Changed += QueueTabRefresh;
@@ -867,5 +896,133 @@ public sealed class WidgetViewModel : ObservableObject
         }
         var r = await _controller.SaveAsync(SessionKind.Manual);
         if (r == SaveOutcome.Failed) _dialogs.Info("Sichern", "Die Sitzung konnte nicht gesichert werden. Details stehen in der Diagnose.");
+    }
+
+    // ------------------------------------------------------------ Plus: Programme für einen Desktop starten
+
+    private SessionSnapshot? ActiveProfileSnapshot()
+    {
+        var active = _settings.Current.ActiveProfile;
+        try
+        {
+            if (active == SessionProfile.DefaultName) return _store.LoadLast();
+            return _profiles.Get(active)?.Snapshot ?? _store.LoadLast();
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Programmstart", "Profil konnte nicht gelesen werden", ex);
+            return null;
+        }
+    }
+
+    private DesktopInfo DesktopOf(DesktopCardViewModel card)
+    {
+        var live = _controller.Current?.Desktops.FirstOrDefault(d => d.Id == card.Id);
+        return live ?? new DesktopInfo { Id = card.Id, Index = card.Index, Name = card.Name };
+    }
+
+    /// <summary>Liste neu aufbauen: Profil + Programmregeln, ohne Doppelte, mit „offen“-Kennzeichnung.</summary>
+    public void RefreshLaunchList(DesktopCardViewModel card)
+    {
+        var state = _controller.Current;
+        var desktops = state?.Desktops ?? Array.Empty<DesktopInfo>();
+        var target = DesktopOf(card);
+        List<DesktopProgram> programs;
+        try
+        {
+            programs = DesktopProgramCatalog.Build(target, ActiveProfileSnapshot(), _settings.Current.Rules, desktops,
+                state?.Windows ?? Array.Empty<WindowRecord>(), state?.CurrentDesktopId ?? Guid.Empty);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn("Programmstart", "Programmliste konnte nicht erstellt werden", ex);
+            programs = new List<DesktopProgram>();
+        }
+
+        card.LaunchPrograms.Clear();
+        foreach (var p in programs)
+        {
+            var row = new LaunchProgramViewModel { Program = p, Card = card, IsOpen = p.IsOpen };
+            try { row.Icon = _icons.ForPath(p.IconPath ?? p.ExecutablePath, p.AppUserModelId); } catch { }
+            card.LaunchPrograms.Add(row);
+        }
+        card.HasLaunchPrograms = programs.Count > 0;
+        card.LaunchHint = programs.Count == 0 ? DesktopProgramCatalog.EmptyHint : null;
+    }
+
+    public void ToggleLaunchList(DesktopCardViewModel card)
+    {
+        var open = !card.IsLaunchOpen;
+        foreach (var c in Cards) if (c != card) c.IsLaunchOpen = false;
+        if (open)
+        {
+            card.LaunchStatus = null;
+            RefreshLaunchList(card);
+        }
+        card.IsLaunchOpen = open;
+    }
+
+    public async Task StartLaunchProgramAsync(LaunchProgramViewModel row)
+    {
+        if (_launchBusy) { row.Card.LaunchStatus = "Es läuft bereits ein Programmstart. Bitte kurz warten."; return; }
+        _launchBusy = true;
+        var card = row.Card;
+        try
+        {
+            RefreshLaunchList(card);
+            var current = card.LaunchPrograms.FirstOrDefault(r => r.Program.Key == row.Program.Key)?.Program ?? row.Program;
+            card.LaunchStatus = current.IsOpen ? $"{current.DisplayName} wird nach vorn geholt …" : $"{current.DisplayName} wird gestartet …";
+            var target = DesktopOf(card);
+            var result = await Task.Run(() => _starter.StartAsync(current, target));
+            card.LaunchStatus = result.Message;
+            _log.Info("Programmstart", result.Message);
+        }
+        catch (Exception ex)
+        {
+            card.LaunchStatus = $"{row.Name} konnte nicht gestartet werden: {ex.Message}";
+            _log.Warn("Programmstart", "Start fehlgeschlagen", ex);
+        }
+        finally
+        {
+            _launchBusy = false;
+            try { await _controller.RefreshAsync(); } catch { }
+            RefreshLaunchList(card);
+        }
+    }
+
+    public async Task StartAllLaunchProgramsAsync(DesktopCardViewModel card)
+    {
+        if (_launchBusy) { card.LaunchStatus = "Es läuft bereits ein Programmstart. Bitte kurz warten."; return; }
+        _launchBusy = true;
+        try
+        {
+            RefreshLaunchList(card);
+            var missing = DesktopProgramCatalog.Missing(card.LaunchPrograms.Select(r => r.Program));
+            if (missing.Count == 0)
+            {
+                card.LaunchStatus = "Alle Programme für diesen Desktop sind schon offen.";
+                return;
+            }
+            card.LaunchStatus = missing.Count == 1 ? "1 Programm wird gestartet …" : $"{missing.Count} Programme werden gestartet …";
+            var target = DesktopOf(card);
+            var results = await Task.Run(() => _starter.StartMissingAsync(missing, target));
+            var started = results.Count(r => r.Status == ProgramStartStatus.Started);
+            var problems = results.Where(r => !r.Ok).Select(r => r.Message).ToList();
+            var text = started == 1 ? "1 Programm gestartet." : $"{started} Programme gestartet.";
+            if (problems.Count > 0) text += " " + string.Join(" ", problems);
+            card.LaunchStatus = text;
+            _log.Info("Programmstart", $"{target.DisplayName}: {text}");
+        }
+        catch (Exception ex)
+        {
+            card.LaunchStatus = "Die Programme konnten nicht gestartet werden: " + ex.Message;
+            _log.Warn("Programmstart", "Alle starten fehlgeschlagen", ex);
+        }
+        finally
+        {
+            _launchBusy = false;
+            try { await _controller.RefreshAsync(); } catch { }
+            RefreshLaunchList(card);
+        }
     }
 }

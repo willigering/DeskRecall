@@ -52,6 +52,16 @@ public partial class App : Application
             return;
         }
 
+        var desktopShot = Array.FindIndex(e.Args, a => string.Equals(a, "--desktop-screenshots", StringComparison.OrdinalIgnoreCase));
+        if (desktopShot >= 0)
+        {
+            var dir = desktopShot + 1 < e.Args.Length ? e.Args[desktopShot + 1] : Path.Combine(AppContext.BaseDirectory, "screenshots");
+            try { DeskRecall.Preview.DesktopScreenshotRunner.Run(dir); }
+            catch (Exception ex) { try { Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "fehler.txt"), ex.ToString()); } catch { } }
+            Shutdown();
+            return;
+        }
+
         _mutex = new Mutex(true, MutexName, out var first);
         if (!first)
         {
@@ -161,7 +171,7 @@ public partial class App : Application
         }
     }
 
-    private static ServiceProvider ConfigureServices(AppDataPaths paths, LoggingService log)
+    internal static ServiceProvider ConfigureServices(AppDataPaths paths, LoggingService log)
     {
         var sc = new ServiceCollection();
         sc.AddSingleton<ILogService>(log);
@@ -186,6 +196,7 @@ public partial class App : Application
         sc.AddSingleton<DialogService>();
         sc.AddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogService>());
         sc.AddSingleton<WindowDistributor>();
+        sc.AddSingleton<IProcessManager>(sp => new ProcessManager(sp.GetRequiredService<ILogService>()));
         sc.AddSingleton<IInstalledAppSource, StartMenuAppSource>();
         sc.AddSingleton<UpdateController>();
         sc.AddSingleton<IconService>();

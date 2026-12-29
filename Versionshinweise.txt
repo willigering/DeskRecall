@@ -1,3 +1,7 @@
+Desk Control 2.4.0
+
+Jede Desktop-Karte hat jetzt ein +. Es zeigt die Programme, die laut Profil und Programmregeln auf diesen Desktop gehören. Ein Klick startet ein Programm auf genau diesem Desktop oder wechselt zum Fenster, wenn es dort schon offen ist. „Alle starten“ öffnet nur die fehlenden Programme.
+
 Desk Control 2.3.8
 
 Der Pfeil in der Taskleiste ist leichter zu treffen: Er ist jetzt so hoch wie die Taskleiste und breiter, und die Leiste lässt Klicks nicht mehr durch.

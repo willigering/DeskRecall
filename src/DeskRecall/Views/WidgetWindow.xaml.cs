@@ -416,7 +416,7 @@ public partial class WidgetWindow : Window
         else if (mode == WidgetDisplayMode.Collapsible) ToggleLogo();
     }
 
-    private bool IsAnyPopupOpen() => _vm.IsHistoryOpen || ProfileCombo.IsDropDownOpen || _menuOpen || _keyboardMode || DragActive;
+    private bool IsAnyPopupOpen() => _vm.Cards.Any(c => c.IsLaunchOpen) || _vm.IsHistoryOpen || ProfileCombo.IsDropDownOpen || _menuOpen || _keyboardMode || DragActive;
     private bool _menuOpen;
     private bool DragActive => _dragRow is not null;
 
@@ -497,6 +497,24 @@ public partial class WidgetWindow : Window
         foreach (var c in _vm.Cards.Where(c => c.IsEditing).ToList())
             _vm.CommitRenameCommand.Execute(c);
         CommitTabEdits();
+    }
+
+    // ------------------------------------------------------------ Plus: Programme für einen Desktop starten
+
+    private void LaunchPlus_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<DesktopCardViewModel>(sender) is { } card) _vm.ToggleLaunchList(card);
+        e.Handled = true;
+    }
+
+    private async void LaunchProgram_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<LaunchProgramViewModel>(sender) is { } row) await _vm.StartLaunchProgramAsync(row);
+    }
+
+    private async void StartAllPrograms_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<DesktopCardViewModel>(sender) is { } card) await _vm.StartAllLaunchProgramsAsync(card);
     }
 
     // ------------------------------------------------------------ Karten
