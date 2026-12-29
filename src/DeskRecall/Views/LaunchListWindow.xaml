@@ -1,0 +1,120 @@
+﻿<Window x:Class="DeskRecall.Views.LaunchListWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:DeskRecall.ViewModels"
+        Title="Programme" WindowStyle="None" AllowsTransparency="False" Background="#FF1B1B26"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="True" Topmost="True"
+        SizeToContent="WidthAndHeight" WindowStartupLocation="Manual"
+        FontFamily="{StaticResource UiFont}" Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Deactivated="Window_Deactivated" PreviewKeyDown="Window_PreviewKeyDown">
+                            <Border Width="300" MaxHeight="520" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="1" CornerRadius="10" Padding="10">
+                                <StackPanel>
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="4,0,4,6"
+                                               Visibility="{Binding IsMoreOpen, Converter={StaticResource BoolToVisInv}}">
+                                        <Run Text="Programme für" /><Run Text=" " /><Run Text="{Binding DisplayName, Mode=OneWay}" />
+                                    </TextBlock>
+
+                                    <!-- Kurze Liste: häufig geöffnete Programme -->
+                                    <StackPanel Visibility="{Binding IsMoreOpen, Converter={StaticResource BoolToVisInv}}">
+                                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Height="36" Margin="0,0,0,8"
+                                                Visibility="{Binding HasMissingPrograms, Converter={StaticResource BoolToVis}}"
+                                                Click="StartAllPrograms_Click" ToolTip="Startet nur die fehlenden Programme aus Profil und Regeln dieses Desktops">
+                                            <TextBlock Text="Alle starten" FontSize="14.5" FontWeight="SemiBold" />
+                                        </Button>
+                                        <TextBlock Text="Häufig geöffnet" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}" Margin="4,0,4,4"
+                                                   Visibility="{Binding HasLaunchPrograms, Converter={StaticResource BoolToVis}}" />
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="260" Focusable="False">
+                                            <ItemsControl ItemsSource="{Binding LaunchPrograms}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:LaunchProgramViewModel}">
+                                                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,6" Margin="0,1"
+                                                                Click="LaunchProgram_Click" ToolTip="{Binding ToolTipText}">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <Image Source="{Binding Icon}" Width="22" Height="22" Margin="0,0,10,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" />
+                                                                <Border Grid.Column="2" CornerRadius="8" Background="{StaticResource HoverBrush}" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                        Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="offen" FontSize="12.5" Foreground="{StaticResource GreenBrush}" />
+                                                                </Border>
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Height="34" Margin="0,6,0,0"
+                                                Click="ShowMorePrograms_Click" ToolTip="Weitere Programme anzeigen, suchen und diesem Desktop zuordnen">
+                                            <TextBlock Text="Weitere Programme" FontSize="14" />
+                                        </Button>
+                                    </StackPanel>
+
+                                    <!-- Weitere Programme -->
+                                    <StackPanel Visibility="{Binding IsMoreOpen, Converter={StaticResource BoolToVis}}">
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button DockPanel.Dock="Left" Style="{StaticResource LinkButton}" Click="BackToFrequent_Click" Padding="4,2" ToolTip="Zurück zu „Häufig geöffnet“">
+                                                <TextBlock FontSize="14"><Run Text="&#xE72B;" FontFamily="{StaticResource IconFont}" FontSize="12" /><Run Text="  Zurück" /></TextBlock>
+                                            </Button>
+                                            <TextBlock Text="Weitere Programme" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                        </DockPanel>
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBox x:Name="LaunchSearchBox" Text="{Binding MoreSearch, UpdateSourceTrigger=PropertyChanged}" Padding="8,5" FontSize="14"
+                                                     PreviewMouseLeftButtonDown="LaunchSearch_PreviewMouseLeftButtonDown" TextChanged="LaunchSearch_TextChanged" />
+                                            <TextBlock IsHitTestVisible="False" Text="Suchen …" FontSize="14" Foreground="{StaticResource TextFaintBrush}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       Visibility="{Binding MoreSearch, Converter={StaticResource NullToVisInv}}" />
+                                        </Grid>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="280" Focusable="False">
+                                            <ItemsControl ItemsSource="{Binding MorePrograms}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:LaunchProgramViewModel}">
+                                                        <Grid Margin="0,1">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,6"
+                                                                    Click="LaunchProgram_Click" ToolTip="{Binding ToolTipText}">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <Image Source="{Binding Icon}" Width="22" Height="22" Margin="0,0,10,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" />
+                                                                    <Border Grid.Column="2" CornerRadius="8" Background="{StaticResource HoverBrush}" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                            Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
+                                                                        <TextBlock Text="offen" FontSize="12.5" Foreground="{StaticResource GreenBrush}" />
+                                                                    </Border>
+                                                                </Grid>
+                                                            </Button>
+                                                            <Button Grid.Column="1" Style="{StaticResource LinkButton}" Padding="6,4" Margin="4,0,0,0"
+                                                                    Click="AssignProgram_Click" ToolTip="Diesem Desktop zuordnen" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsAssigned, Converter={StaticResource BoolToVisInv}}">
+                                                                <TextBlock Text="Zuordnen" FontSize="12.5" />
+                                                            </Button>
+                                                            <TextBlock Grid.Column="1" Text="zugeordnet" FontSize="12" Foreground="{StaticResource TextFaintBrush}" VerticalAlignment="Center" Margin="4,0,4,0"
+                                                                       Visibility="{Binding IsAssigned, Converter={StaticResource BoolToVis}}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <TextBlock Text="{Binding MoreHint}" FontSize="13.5" LineHeight="19" TextWrapping="Wrap" Margin="4,2,4,2" Foreground="{StaticResource TextDimBrush}"
+                                                   Visibility="{Binding MoreHint, Converter={StaticResource NullToVis}}" />
+                                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="2,6,0,0" Click="BrowseAssign_Click"
+                                                ToolTip="Eine .exe- oder .lnk-Datei wählen und diesem Desktop zuordnen">
+                                            <TextBlock Text="Durchsuchen und zuordnen …" FontSize="13.5" />
+                                        </Button>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding LaunchStatus}" FontSize="13.5" LineHeight="19" TextWrapping="Wrap" Margin="4,6,4,0" Foreground="{StaticResource TextBrush}"
+                                               Visibility="{Binding LaunchStatus, Converter={StaticResource NullToVis}}" />
+                                </StackPanel>
+                            </Border>
+</Window>

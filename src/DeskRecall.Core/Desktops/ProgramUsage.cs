@@ -170,6 +170,31 @@ public sealed class ProgramUsageTracker
         }
     }
 
+    /// <summary>Zählungen der anderen Desktops, je Programm zusammengefasst, häufigste zuerst.</summary>
+    public List<ProgramUsageEntry> TopOtherDesktops(DesktopInfo desktop, int max)
+    {
+        lock (_lock)
+        {
+            var idText = desktop.Id.ToString("N");
+            var mine = _entries.Where(e => e.DesktopId == idText).Select(e => e.Key).ToHashSet(StringComparer.Ordinal);
+            var ownIds = mine.Count > 0;
+            return _entries
+                .Where(e => e.DesktopId != idText && (ownIds || e.DesktopIndex != desktop.Index))
+                .GroupBy(e => e.Key, StringComparer.Ordinal)
+                .Select(g =>
+                {
+                    var latest = g.OrderByDescending(e => e.LastUsed).First();
+                    var sum = Clone(latest);
+                    sum.Count = g.Sum(e => e.Count);
+                    return sum;
+                })
+                .OrderByDescending(e => e.Count)
+                .ThenByDescending(e => e.LastUsed)
+                .Take(max)
+                .ToList();
+        }
+    }
+
     public void Load(IEnumerable<ProgramUsageEntry>? entries)
     {
         lock (_lock)
@@ -254,12 +279,15 @@ public static class FrequentPrograms
         var kind = a.IsUwp ? AppKind.Uwp : AppCatalog.Classify(a.ProcessName, "", a.AppUserModelId);
         var path = a.TargetPath;
         if (string.IsNullOrWhiteSpace(path) && !string.IsNullOrWhiteSpace(a.ShortcutPath)) path = a.ShortcutPath;
+        else if (!a.IsUwp && !string.IsNullOrWhiteSpace(path) && !string.IsNullOrWhiteSpace(a.ShortcutPath) && Path.IsPathRooted(path) && !File.Exists(path) && File.Exists(a.ShortcutPath))
+            path = a.ShortcutPath; // Ziel verschoben: die Verknüpfung selbst starten
+
         return new DesktopProgram
         {
             Key = DesktopProgramCatalog.KeyOf(a.ProcessName, a.TargetPath, a.AppUserModelId, kind),
             DisplayName = string.IsNullOrWhiteSpace(a.Name) ? a.ProcessName : a.Name,
             ProcessName = a.ProcessName,
-            ExecutablePath = a.TargetPath ?? (a.IsUwp ? null : a.ShortcutPath),
+            ExecutablePath = path ?? (a.IsUwp ? null : a.ShortcutPath),
             AppUserModelId = a.AppUserModelId,
             IconPath = a.IconPath ?? a.TargetPath ?? a.ShortcutPath,
             Kind = kind,
@@ -271,26 +299,105 @@ public static class FrequentPrograms
     /// aus Profil und Regeln, damit die Liste von Anfang an nicht leer ist.
     /// </summary>
     public static List<DesktopProgram> Frequent(IEnumerable<ProgramUsageEntry> usage, IReadOnlyList<DesktopProgram> profileAndRules, int max = MaxFrequent)
+        => BuildFrequent(usage, profileAndRules, null, max).Programs;
+
+    /// <summary>
+    /// Kurze Liste für das +. Reihenfolge:
+    /// 1. Zählung dieses Desktops, 2. Profil und Regeln dieses Desktops,
+    /// 3. Zählung der anderen Desktops (zusammengefasst), 4. gerade offene Programme mit Fenster,
+    /// 5. lokaler Windows-Startverlauf. Bleibt die Liste ganz leer, kommen die installierten Programme direkt hinein.
+    /// </summary>
+    public static FrequentList BuildFrequent(
+        IEnumerable<ProgramUsageEntry> usageThisDesktop,
+        IReadOnlyList<DesktopProgram> profileAndRules,
+        FrequentFillSources? fill,
+        int max = MaxFrequent)
     {
         var list = new List<DesktopProgram>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var u in usage)
+
+        void AddUsage(ProgramUsageEntry u)
         {
-            if (list.Count >= max) break;
+            if (list.Count >= max) return;
             var p = FromUsage(u);
             if (profileAndRules.FirstOrDefault(r => r.Key == p.Key) is { } known)
             {
                 known.IsOpen = false;
                 p = known;
             }
+            if (!IsLaunchable(p)) return;
             if (seen.Add(p.Key)) list.Add(p);
         }
-        foreach (var r in profileAndRules)
+
+        void AddProgram(DesktopProgram p)
         {
-            if (list.Count >= max) break;
-            if (seen.Add(r.Key)) list.Add(r);
+            if (list.Count >= max) return;
+            if (!IsLaunchable(p)) return;
+            if (seen.Add(p.Key)) list.Add(p);
         }
-        return list;
+
+        foreach (var u in usageThisDesktop) AddUsage(u);
+        foreach (var r in profileAndRules) AddProgram(r);
+        if (fill is not null)
+        {
+            foreach (var u in fill.OtherDesktops) AddUsage(u);
+            foreach (var p in fill.Running) AddProgram(p);
+            foreach (var p in fill.History) AddProgram(p);
+        }
+
+        var installedShown = false;
+        if (list.Count == 0 && fill is not null)
+        {
+            foreach (var a in fill.Installed)
+            {
+                if (list.Count >= max) break;
+                var n = AppIdentity.NormalizeProcessName(a.ProcessName);
+                if (n is "deskrecall" || (AppCatalog.IsNeverLaunch(a.ProcessName) && !a.IsUwp)) continue;
+                AddProgram(FromInstalled(a));
+            }
+            installedShown = list.Count > 0;
+        }
+        return new FrequentList(list, installedShown);
+    }
+
+    /// <summary>Nur Programme anbieten, die sich wirklich starten lassen.</summary>
+    public static bool IsLaunchable(DesktopProgram p)
+    {
+        if (p.Kind == AppKind.Explorer) return !string.IsNullOrWhiteSpace(p.ExplorerFolderPath) || !string.IsNullOrWhiteSpace(p.ExecutablePath);
+        if (p.IsStoreApp) return !string.IsNullOrWhiteSpace(p.AppUserModelId);
+        if (string.IsNullOrWhiteSpace(p.ExecutablePath)) return !string.IsNullOrWhiteSpace(p.ProcessName);
+        return true;
+    }
+
+    public static DesktopProgram FromWindow(WindowRecord w) => new()
+    {
+        Key = DesktopProgramCatalog.KeyOf(w),
+        DisplayName = AppCatalog.FriendlyName(w.ProcessName) ?? (string.IsNullOrWhiteSpace(w.DisplayName) ? w.ProcessName : w.DisplayName),
+        ProcessName = w.ProcessName,
+        ExecutablePath = w.ExecutablePath,
+        AppUserModelId = w.AppUserModelId,
+        IconPath = w.ExecutablePath,
+        Kind = w.Kind,
+        ExplorerFolderPath = w.ExplorerFolderPath,
+    };
+
+    /// <summary>Programm aus einem Pfad des Windows-Startverlaufs (.exe oder .lnk).</summary>
+    public static DesktopProgram? FromHistoryPath(string path)
+    {
+        var ext = WinPath.GetExtension(path);
+        if (!ext.Equals(".exe", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase)) return null;
+        var proc = AppIdentity.NormalizeProcessName(WinPath.GetFileNameWithoutExtension(path));
+        if (proc.Length == 0 || proc is "deskrecall" or "explorer" || AppCatalog.IsNeverLaunch(proc)) return null;
+        var name = AppCatalog.FriendlyName(proc) ?? InstalledAppCatalog.DisplayNameFromShortcut(path);
+        return new DesktopProgram
+        {
+            Key = DesktopProgramCatalog.KeyOf(proc, path, null, AppKind.Normal),
+            DisplayName = name,
+            ProcessName = proc,
+            ExecutablePath = path,
+            IconPath = path,
+            Kind = AppKind.Normal,
+        };
     }
 
     /// <summary>Übrige Programme: Rest aus Profil/Regeln plus installierte Programme, ohne die schon oben gezeigten und ohne Doppelte.</summary>
@@ -319,3 +426,14 @@ public static class FrequentPrograms
         return list;
     }
 }
+
+/// <summary>Weitere Quellen zum Auffüllen der kurzen Liste. Alle optional; leere Listen sind erlaubt.</summary>
+public sealed class FrequentFillSources
+{
+    public IReadOnlyList<ProgramUsageEntry> OtherDesktops { get; init; } = Array.Empty<ProgramUsageEntry>();
+    public IReadOnlyList<DesktopProgram> Running { get; init; } = Array.Empty<DesktopProgram>();
+    public IReadOnlyList<DesktopProgram> History { get; init; } = Array.Empty<DesktopProgram>();
+    public IReadOnlyList<InstalledAppEntry> Installed { get; init; } = Array.Empty<InstalledAppEntry>();
+}
+
+public sealed record FrequentList(List<DesktopProgram> Programs, bool InstalledShownDirectly);

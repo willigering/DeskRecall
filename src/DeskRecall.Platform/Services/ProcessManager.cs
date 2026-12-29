@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DeskRecall.Core.Abstractions;
@@ -53,9 +53,11 @@ public sealed class ProcessManager : IProcessManager
         if (Path.IsPathRooted(file) && !File.Exists(file))
             return new LaunchResult(LaunchStatus.NotFound, null, $"Datei nicht gefunden: {file}");
 
-        var psi = new ProcessStartInfo(file, r.Arguments ?? "")
+        // Eine .lnk-Datei kann CreateProcess nicht starten; die Windows-Shell löst sie auf (auch MSI-Werbeverknüpfungen).
+        var isShortcut = file.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
+        var psi = new ProcessStartInfo(file, isShortcut ? "" : (r.Arguments ?? ""))
         {
-            UseShellExecute = false, // CreateProcess: löst nie selbst eine UAC-Abfrage aus
+            UseShellExecute = isShortcut, // sonst CreateProcess: löst nie selbst eine UAC-Abfrage aus
             WorkingDirectory = string.IsNullOrEmpty(r.WorkingDirectory) || !Directory.Exists(r.WorkingDirectory) ? "" : r.WorkingDirectory,
             WindowStyle = r.StartMinimized ? ProcessWindowStyle.Minimized : ProcessWindowStyle.Normal,
         };

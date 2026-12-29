@@ -1,4 +1,4 @@
-using DeskRecall.Core.Models;
+﻿using DeskRecall.Core.Models;
 
 namespace DeskRecall.Core.Apps;
 
@@ -109,6 +109,32 @@ public static class InstalledAppCatalog
         return false;
     }
 
+    /// <summary>
+    /// Eine .lnk-Datei lässt sich über die Windows-Shell starten, auch wenn ihr Ziel nicht aufgelöst werden konnte.
+    /// Nicht, wenn das Ziel erkennbar kein Programm ist (Hilfe, Webseite, Deinstallation …).
+    /// </summary>
+    public static bool CanLaunchViaShortcut(ShortcutRecord s)
+    {
+        if (string.IsNullOrWhiteSpace(s.ShortcutPath)) return false;
+        if (!WinPath.GetExtension(s.ShortcutPath).Equals(".lnk", StringComparison.OrdinalIgnoreCase)) return false;
+        var target = s.TargetPath?.Trim().Trim('"');
+        if (!string.IsNullOrWhiteSpace(target))
+        {
+            var ext = WinPath.GetExtension(target);
+            if (IgnoredTargetExtensions.Any(e => e.Equals(ext, StringComparison.OrdinalIgnoreCase))) return false;
+            if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return false;
+            var file = WinPath.GetFileNameWithoutExtension(target) ?? "";
+            if (ext.Equals(".exe", StringComparison.OrdinalIgnoreCase)
+                && (file.StartsWith("unins", StringComparison.OrdinalIgnoreCase) || file.Equals("uninstall", StringComparison.OrdinalIgnoreCase)))
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>true, wenn der Pfad im Zwischenspeicher für MSI-Symbole liegt (Werbeverknüpfung).</summary>
+    public static bool IsInstallerCachePath(string? path)
+        => !string.IsNullOrWhiteSpace(path) && path.Replace('/', '\\').Contains(@"\Installer", StringComparison.OrdinalIgnoreCase);
+
     public static IReadOnlyList<InstalledAppEntry> FromShortcuts(IEnumerable<ShortcutRecord> shortcuts)
     {
         var list = new List<InstalledAppEntry>();
@@ -117,9 +143,16 @@ public static class InstalledAppCatalog
             if (IsIgnoredShortcutName(s.Name) || IsIgnoredShortcutName(s.ShortcutPath)) continue;
             var aumid = string.IsNullOrWhiteSpace(s.AppUserModelId) ? ParseAumidFromTarget(s.TargetPath, s.Arguments) : s.AppUserModelId;
             var isUwp = !string.IsNullOrWhiteSpace(aumid);
-            if (!IsLaunchableTarget(s.TargetPath, aumid)) continue;
             var name = string.IsNullOrWhiteSpace(s.Name) ? DisplayNameFromShortcut(s.ShortcutPath) : s.Name.Trim();
-            list.Add(new InstalledAppEntry(name, s.TargetPath, s.ShortcutPath, aumid, s.WorkingDirectory, s.Arguments, s.IconPath, isUwp));
+            var target = s.TargetPath;
+            if (!IsLaunchableTarget(target, aumid))
+            {
+                // Ziel nicht als Programm erkennbar (z. B. MSI-Werbeverknüpfung, deren Ziel ein Symbol unter
+                // Windows\Installer ist, oder ein nicht lesbares Ziel): Die Verknüpfung selbst bleibt startbar.
+                if (!CanLaunchViaShortcut(s)) continue;
+                target = null;
+            }
+            list.Add(new InstalledAppEntry(name, target, s.ShortcutPath, aumid, s.WorkingDirectory, s.Arguments, s.IconPath, isUwp));
         }
         return Deduplicate(list);
     }
@@ -272,6 +305,29 @@ public static class InstalledAppCatalog
                 if (!seen.Add(key)) continue;
                 found.Add(f);
             }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Liest .lnk-Dateien eines Ordnerbaums ordnerweise. Nicht lesbare Unterordner werden übersprungen,
+    /// der Rest des Baums wird trotzdem gelesen.
+    /// </summary>
+    public static IReadOnlyList<string> WalkShortcutFiles(string root, Func<string, IEnumerable<string>> filesOf, Func<string, IEnumerable<string>> directoriesOf)
+    {
+        var found = new List<string>();
+        if (string.IsNullOrWhiteSpace(root)) return found;
+        var stack = new Stack<string>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            var dir = stack.Pop();
+            if (!visited.Add(dir)) continue;
+            try { found.AddRange(filesOf(dir).Where(f => WinPath.GetExtension(f).Equals(".lnk", StringComparison.OrdinalIgnoreCase))); }
+            catch { }
+            try { foreach (var sub in directoriesOf(dir)) stack.Push(sub); }
+            catch { }
         }
         return found;
     }

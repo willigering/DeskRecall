@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -416,7 +416,7 @@ public partial class WidgetWindow : Window
         else if (mode == WidgetDisplayMode.Collapsible) ToggleLogo();
     }
 
-    private bool IsAnyPopupOpen() => _vm.Cards.Any(c => c.IsLaunchOpen) || _vm.IsHistoryOpen || ProfileCombo.IsDropDownOpen || _menuOpen || _keyboardMode || DragActive;
+    private bool IsAnyPopupOpen() => _launchList is not null || _vm.Cards.Any(c => c.IsLaunchOpen) || _vm.IsHistoryOpen || ProfileCombo.IsDropDownOpen || _menuOpen || _keyboardMode || DragActive;
     private bool _menuOpen;
     private bool DragActive => _dragRow is not null;
 
@@ -501,11 +501,57 @@ public partial class WidgetWindow : Window
 
     // ------------------------------------------------------------ Plus: Programme für einen Desktop starten
 
+    private LaunchListWindow? _launchList;
+    private DateTime _launchListClosedAt = DateTime.MinValue;
+    private DesktopCardViewModel? _launchListClosedCard;
+
     private void LaunchPlus_Click(object sender, RoutedEventArgs e)
     {
-        if (Ctx<DesktopCardViewModel>(sender) is { } card) _vm.ToggleLaunchList(card);
-        e.Handled = true;
+        if (e.RoutedEvent is not null) e.Handled = true;
+        if (sender is not Button button || button.DataContext is not DesktopCardViewModel card) return;
+        // Klick auf dasselbe +, während die Liste offen ist (oder gerade durch den Klick außerhalb geschlossen wurde): schließen.
+        if (_launchList is { } open && open.Card == card) { CloseLaunchList(); return; }
+        if (_launchListClosedCard == card && (DateTime.UtcNow - _launchListClosedAt).TotalMilliseconds < 400) return;
+        CloseLaunchList();
+        _vm.ToggleLaunchList(card);
+        if (!card.IsLaunchOpen) _vm.ToggleLaunchList(card);
+        var win = new LaunchListWindow(this, _vm, card);
+        _launchList = win;
+        win.Closed += (_, _) =>
+        {
+            if (_launchList == win)
+            {
+                _launchList = null;
+                _launchListClosedAt = DateTime.UtcNow;
+                _launchListClosedCard = card;
+            }
+            card.IsLaunchOpen = false;
+            card.IsMoreOpen = false;
+        };
+        win.Show();
+        win.PlaceNextTo(button);
+        win.Dispatcher.BeginInvoke(() => win.PlaceNextTo(button), DispatcherPriority.Loaded);
     }
+
+    /// <summary>Für Vorschaubilder: öffnet die Programmliste des + einer Karte.</summary>
+    public LaunchListWindow? OpenLaunchListForPreview(DesktopCardViewModel card)
+    {
+        if (CardsList.ItemContainerGenerator.ContainerFromItem(card) is DependencyObject container
+            && FindChild<Button>(container, b => b.Name == "LaunchButton") is { } button)
+        {
+            LaunchPlus_Click(button, new RoutedEventArgs());
+        }
+        return _launchList;
+    }
+
+    public void CloseLaunchList()
+    {
+        var win = _launchList;
+        _launchList = null;
+        win?.CloseList();
+    }
+
+    public bool IsLaunchListOpen => _launchList is not null;
 
     private async void LaunchProgram_Click(object sender, RoutedEventArgs e)
     {

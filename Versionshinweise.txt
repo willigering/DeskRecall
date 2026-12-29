@@ -1,3 +1,11 @@
+Desk Control 2.4.2
+
+Das + zeigt jetzt auch ohne Zuordnung startbare Programme: Zuerst die häufig geöffneten Programme dieses Desktops, dann Programme aus Profil und Regeln, danach häufig geöffnete Programme der anderen Desktops, gerade offene Programme und den lokalen Windows-Startverlauf. Ist gar nichts davon vorhanden, stehen dort direkt installierte Programme. „Alle starten“ erscheint nur, wenn aus Profil und Regeln noch etwas zu starten ist; der lange Hinweistext ist entfallen.
+
+Die Programmliste ist jetzt ein eigenes Fenster. Ein Klick in das Suchfeld unter „Weitere Programme“ schickt sie nicht mehr in den Hintergrund, und die Eingabe kommt dort an. Esc oder ein Klick außerhalb schließt die Liste.
+
+Startmenü-Verknüpfungen, deren Ziel nicht als Programm erkannt wird, etwa MSI-Verknüpfungen mit Symbol im Windows-Installer-Ordner, bleiben in der Liste und werden über die Verknüpfung selbst gestartet. Zusätzlich liest Desk Control Programmverweise aus „App Paths“ und den installierten Programmen der Registrierung. Ein gesperrter Unterordner im Startmenü blendet nicht mehr den ganzen Startmenü-Baum aus. Die Suche findet auch Teile eines Namens.
+
 Desk Control 2.4.1
 
 Das + auf jeder Desktop-Karte fasst jetzt auch das frühere „+ Programm hinzufügen“ zusammen. Es zeigt unter „Häufig geöffnet“ die Programme, die auf diesem Desktop am häufigsten geöffnet werden. „Weitere Programme“ zeigt die übrigen Programme aus Profil und Regeln sowie die installierten Programme, mit Suche und „Zuordnen“. „Alle starten“ öffnet weiterhin nur die fehlenden Programme aus Profil und Regeln dieses Desktops.

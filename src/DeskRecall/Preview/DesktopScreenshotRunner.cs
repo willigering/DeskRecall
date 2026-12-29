@@ -68,27 +68,42 @@ internal static class DesktopScreenshotRunner
         Save(widget, Path.Combine(outputDirectory, "09-desktop-karte-plus.png"));
 
         var card = vm.Cards[0];
-        if (Environment.GetEnvironmentVariable("DC_MORE") == "1") card.IsMoreOpen = true;
-        vm.ToggleLaunchList(card);
-        if (Environment.GetEnvironmentVariable("DC_MORE") == "1") { card.IsMoreOpen = true; vm.RefreshMoreList(card); }
+        var list = widget.OpenLaunchListForPreview(card);
         // Beispielzustand: ein Programm ist auf diesem Desktop schon offen.
         if (card.LaunchPrograms.Count > 0) card.LaunchPrograms[0].IsOpen = true;
         Pump(800);
-        var popup = FindPopup(widget);
-        if (popup?.Child is Visual child)
-            SaveComposite(widget, popup, child, Path.Combine(outputDirectory, "10-desktop-plus-liste.png"));
+        if (list?.Content is Visual child)
+            SaveComposite(widget, list, child, Path.Combine(outputDirectory, "10-desktop-plus-liste.png"));
         else
-            File.WriteAllText(Path.Combine(outputDirectory, "fehler.txt"), "Popup nicht gefunden. Karten: " + vm.Cards.Count + ", Einträge: " + card.LaunchPrograms.Count);
+            File.WriteAllText(Path.Combine(outputDirectory, "fehler.txt"), "Liste nicht gefunden. Karten: " + vm.Cards.Count);
 
-        vm.ShowMoreProgramsAsync(card).GetAwaiter();
+        list?.CloseList();
+        Pump(500);
+        card.IsMoreOpen = true;
+        list = widget.OpenLaunchListForPreview(card);
+        Pump(500);
+        if (list is not null)
+        {
+            vm.ShowMoreProgramsAsync(card).GetAwaiter();
+            Pump(1500);
+            card.MoreSearch = "e";
+            vm.RefreshMoreList(card);
+            Pump(500);
+            if (list.Content is Visual moreChild)
+                try { SaveComposite(widget, list, moreChild, Path.Combine(outputDirectory, "11-desktop-plus-weitere.png")); }
+                catch (Exception ex) { File.WriteAllText(Path.Combine(outputDirectory, "fehler-weitere.txt"), ex.ToString()); }
+            list.CloseList();
+        }
+
+        // Leerer Zustand: keine Zuordnung, keine Zählung.
+        settings.Update(s => s.Rules = new List<AppRule>());
+        Pump(500);
+        var empty = widget.OpenLaunchListForPreview(card);
         Pump(1500);
-        popup = FindPopup(widget);
-        if (popup?.Child is Visual moreChild)
-            try { SaveComposite(widget, popup, moreChild, Path.Combine(outputDirectory, "11-desktop-plus-weitere.png")); }
-            catch (Exception ex) { File.WriteAllText(Path.Combine(outputDirectory, "fehler-weitere.txt"), ex.ToString()); }
-        else
-            File.WriteAllText(Path.Combine(outputDirectory, "fehler-weitere.txt"), $"Popup offen: {card.IsLaunchOpen}, weitere: {card.IsMoreOpen}, Einträge: {card.MorePrograms.Count}, Hinweis: {card.MoreHint}");
-
+        if (empty?.Content is Visual emptyChild)
+            try { SaveComposite(widget, empty, emptyChild, Path.Combine(outputDirectory, "12-desktop-plus-leer.png")); }
+            catch (Exception ex) { File.WriteAllText(Path.Combine(outputDirectory, "fehler-leer.txt"), ex.ToString()); }
+        empty?.CloseList();
 
         widget.Close();
     }
@@ -128,7 +143,7 @@ internal static class DesktopScreenshotRunner
         Write(rtb, path);
     }
 
-    static void SaveComposite(Window w, System.Windows.Controls.Primitives.Popup popup, Visual child, string path)
+    static void SaveComposite(Window w, object popup, Visual child, string path)
     {
         var content = (FrameworkElement)w.Content;
         var pc = (FrameworkElement)child;

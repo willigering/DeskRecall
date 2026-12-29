@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text;
 using DeskRecall.Core.Apps;
 using DeskRecall.Core.Logging;
@@ -28,8 +28,8 @@ public sealed class StartMenuAppSource : IInstalledAppSource
         IEnumerable<string> Enumerate(string root)
         {
             if (!Directory.Exists(root)) return Array.Empty<string>();
-            try { return Directory.EnumerateFiles(root, "*.lnk", SearchOption.AllDirectories); }
-            catch { return Array.Empty<string>(); }
+            // Ordnerweise lesen: Ein gesperrter Unterordner darf nicht den ganzen Startmenü-Baum verwerfen.
+            return InstalledAppCatalog.WalkShortcutFiles(root, d => Directory.GetFiles(d, "*.lnk"), d => Directory.GetDirectories(d));
         }
 
         foreach (var path in InstalledAppCatalog.EnumerateShortcutFiles(roots, Enumerate))
@@ -41,7 +41,10 @@ public sealed class StartMenuAppSource : IInstalledAppSource
 
         var fromStart = InstalledAppCatalog.FromShortcuts(shortcuts);
         var fromApps = InstalledAppCatalog.FromUwpPackages(EnumerateAppsFolder(ct));
-        return InstalledAppCatalog.Merge(fromStart, fromApps);
+        IReadOnlyList<InstalledAppEntry> fromRegistry;
+        try { fromRegistry = InstalledAppCatalog.Deduplicate(RegistryAppSource.Read()); }
+        catch { fromRegistry = Array.Empty<InstalledAppEntry>(); }
+        return InstalledAppCatalog.Merge(fromStart, fromApps, fromRegistry);
     }
 
     public InstalledAppEntry? ResolveShortcut(string path)
@@ -70,6 +73,13 @@ public sealed class StartMenuAppSource : IInstalledAppSource
                 link.GetIconLocation(icon, icon.Capacity, out _);
                 string? aumid = ReadAumid(link);
                 var targetPath = target.Length > 0 ? target.ToString() : null;
+                // MSI-Werbeverknüpfung: Ziel ist leer oder ein Symbol im Installer-Zwischenspeicher.
+                if (string.IsNullOrWhiteSpace(targetPath) || InstalledAppCatalog.IsInstallerCachePath(targetPath)
+                    || !InstalledAppCatalog.IsLaunchableTarget(targetPath, aumid))
+                {
+                    var msi = TryResolveAdvertised(path);
+                    if (msi is not null) targetPath = msi;
+                }
                 aumid ??= InstalledAppCatalog.ParseAumidFromTarget(targetPath, args.Length > 0 ? args.ToString() : null);
                 return new ShortcutRecord(
                     path,
@@ -88,6 +98,33 @@ public sealed class StartMenuAppSource : IInstalledAppSource
             return new ShortcutRecord(path, InstalledAppCatalog.DisplayNameFromShortcut(path), null, null, null, null, null);
         }
     }
+
+    /// <summary>Löst eine MSI-Werbeverknüpfung über Produkt-, Feature- und Komponentencode auf. Nur lesen.</summary>
+    static string? TryResolveAdvertised(string shortcutPath)
+    {
+        try
+        {
+            var product = new StringBuilder(39);
+            var feature = new StringBuilder(39);
+            var component = new StringBuilder(39);
+            if (MsiGetShortcutTarget(shortcutPath, product, feature, component) != 0) return null;
+            if (component.Length == 0) return null;
+            var buf = new StringBuilder(1024);
+            var len = (uint)buf.Capacity;
+            var state = MsiGetComponentPath(product.ToString(), component.ToString(), buf, ref len);
+            // 3 = lokal installiert, 4 = von der Quelle ausführbar
+            if (state is not (3 or 4) || buf.Length == 0) return null;
+            var resolved = buf.ToString();
+            return File.Exists(resolved) ? resolved : null;
+        }
+        catch { return null; }
+    }
+
+    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
+    static extern uint MsiGetShortcutTarget(string szShortcutPath, StringBuilder szProductCode, StringBuilder szFeatureId, StringBuilder szComponentCode);
+
+    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
+    static extern int MsiGetComponentPath(string szProduct, string szComponent, StringBuilder lpPathBuf, ref uint pcchBuf);
 
     static string? ReadAumid(IShellLinkW link)
     {

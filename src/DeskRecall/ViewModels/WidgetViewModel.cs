@@ -1,3 +1,4 @@
+﻿using System.IO;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
@@ -154,6 +155,9 @@ public sealed class DesktopCardViewModel : ObservableObject
     public List<DesktopProgram> ProfilePrograms { get; set; } = new();
     public ObservableCollection<LaunchProgramViewModel> MorePrograms { get; } = new();
     public bool IsMoreOpen { get => _isMoreOpen; set => Set(ref _isMoreOpen, value); }
+    private bool _hasMissingPrograms;
+    /// <summary>„Alle starten“ nur zeigen, wenn aus Profil und Regeln noch etwas fehlt.</summary>
+    public bool HasMissingPrograms { get => _hasMissingPrograms; set => Set(ref _hasMissingPrograms, value); }
     public string MoreSearch { get => _moreSearch; set => Set(ref _moreSearch, value ?? ""); }
     public string? MoreHint { get => _moreHint; set => Set(ref _moreHint, value); }
     private int _notifiedAppCount = int.MinValue;
@@ -974,9 +978,13 @@ public sealed class WidgetViewModel : ObservableObject
         card.ProfilePrograms = programs;
         var target = DesktopOf(card);
         List<DesktopProgram> frequent;
+        var installedDirectly = false;
         try
         {
-            frequent = FrequentPrograms.Frequent(_controller.Usage.TopFor(target, FrequentPrograms.MaxFrequent), programs);
+            var fill = BuildFillSources(card, target);
+            var built = FrequentPrograms.BuildFrequent(_controller.Usage.TopFor(target, FrequentPrograms.MaxFrequent), programs, fill);
+            frequent = built.Programs;
+            installedDirectly = built.InstalledShownDirectly;
             MarkOpenNow(card, frequent);
         }
         catch (Exception ex)
@@ -988,8 +996,68 @@ public sealed class WidgetViewModel : ObservableObject
         card.LaunchPrograms.Clear();
         foreach (var p in frequent) card.LaunchPrograms.Add(Row(card, p));
         card.HasLaunchPrograms = frequent.Count > 0;
-        card.LaunchHint = frequent.Count == 0 ? DesktopProgramCatalog.EmptyHint : null;
+        card.LaunchHint = null;
+        card.HasMissingPrograms = DesktopProgramCatalog.Missing(programs).Count > 0;
+        if (frequent.Count == 0 && _installedCache.Count == 0 && !_installedLoading)
+            _ = LoadInstalledForLaunchListAsync(card);
+        _ = installedDirectly;
         if (card.IsMoreOpen) RefreshMoreList(card);
+    }
+
+
+    private IReadOnlyList<DeskRecall.Core.Desktops.LaunchHistoryEntry>? _historyCache;
+    private DateTime _historyReadAt = DateTime.MinValue;
+
+    private FrequentFillSources BuildFillSources(DesktopCardViewModel card, DesktopInfo target)
+    {
+        var others = new List<ProgramUsageEntry>();
+        try { others = _controller.Usage.TopOtherDesktops(target, FrequentPrograms.MaxFrequent * 2); } catch { }
+
+        var running = new List<DesktopProgram>();
+        try
+        {
+            var windows = _controller.Current?.Windows ?? Array.Empty<WindowRecord>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var w in windows)
+            {
+                if (ProgramUsageTracker.IsExcluded(w)) continue;
+                if (string.IsNullOrWhiteSpace(w.ExecutablePath) && string.IsNullOrWhiteSpace(w.AppUserModelId)) continue;
+                if (!string.IsNullOrWhiteSpace(w.ExecutablePath) && Path.IsPathRooted(w.ExecutablePath) && !File.Exists(w.ExecutablePath) && string.IsNullOrWhiteSpace(w.AppUserModelId)) continue;
+                var p = FrequentPrograms.FromWindow(w);
+                if (seen.Add(p.Key)) running.Add(p);
+            }
+        }
+        catch { }
+
+        var history = new List<DesktopProgram>();
+        try
+        {
+            if (_historyCache is null || (DateTime.UtcNow - _historyReadAt).TotalMinutes > 2)
+            {
+                _historyCache = DeskRecall.Platform.Services.UserAssistReader.Read();
+                _historyReadAt = DateTime.UtcNow;
+            }
+            foreach (var h in _historyCache)
+            {
+                var p = FrequentPrograms.FromHistoryPath(h.Path);
+                if (p is not null) history.Add(p);
+            }
+        }
+        catch { _historyCache = Array.Empty<DeskRecall.Core.Desktops.LaunchHistoryEntry>(); }
+
+        return new FrequentFillSources
+        {
+            OtherDesktops = others,
+            Running = running,
+            History = history,
+            Installed = _installedCache,
+        };
+    }
+
+    private async Task LoadInstalledForLaunchListAsync(DesktopCardViewModel card)
+    {
+        await EnsureInstalledAsync();
+        if (card.IsLaunchOpen) RefreshLaunchList(card);
     }
 
     private IReadOnlyList<InstalledAppEntry> _installedCache = Array.Empty<InstalledAppEntry>();
