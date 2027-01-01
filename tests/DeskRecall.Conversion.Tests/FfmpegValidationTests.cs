@@ -65,7 +65,7 @@ public class FfmpegValidationTests : IDisposable
         Environment.SetEnvironmentVariable("PATH", fakeDir + Path.PathSeparator + realDir);
         var found = FfmpegLocator.Locate(null, Path.Combine(_root, "nix"), Path.Combine(_root, "leer"));
         Assert.NotNull(found);
-        Assert.Equal(Path.GetFullPath(Path.Combine(realDir, "ffmpeg")), found!.Ffmpeg);
+        Assert.Equal(Path.GetFullPath(Path.Combine(realDir, FfmpegLocator.Exe("ffmpeg"))), found!.Ffmpeg);
     }
 
     [Fact]
