@@ -43,7 +43,7 @@ public class FfmpegTests
         var args = Args("mp4", "small", MediaFamily.Video, CategoryKind.Video, "in.mov", "out.mp4");
         HasPair(args, "-c:v", "libx264");
         HasPair(args, "-crf", "28");
-        HasPair(args, "-vf", "scale=-2:'min(720,ih)'");
+        HasPair(args, "-vf", "scale=-2:'min(720,ih)',scale=trunc(iw/2)*2:trunc(ih/2)*2");
         HasPair(args, "-c:a", "aac");
         HasPair(args, "-b:a", "96k");
         HasPair(args, "-movflags", "+faststart");

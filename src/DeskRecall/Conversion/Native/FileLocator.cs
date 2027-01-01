@@ -62,6 +62,17 @@ internal static class FileLocator
         return null;
     }
 
+    /// <summary>Schnelle Vorprüfung im Hook: Liegt der Punkt über einem Explorer-Fenster oder dem Desktop?</summary>
+    public static bool IsExplorerOrDesktopAt(int physicalX, int physicalY)
+    {
+        try
+        {
+            var hwnd = NativeMethods.WindowFromPoint(new NativeMethods.POINT { X = physicalX, Y = physicalY });
+            return ClassifyWindow(hwnd) != WindowRole.Other;
+        }
+        catch { return false; }
+    }
+
     public static RectD FallbackRect(int physicalX, int physicalY)
         => RectD.FromCenter(physicalX, physicalY, 64, 80);
 

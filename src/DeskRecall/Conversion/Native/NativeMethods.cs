@@ -10,6 +10,12 @@ internal static class NativeMethods
     public const int WM_LBUTTONUP = 0x0202;
     public const int WM_MOUSEMOVE = 0x0200;
     public const int WM_RBUTTONDOWN = 0x0204;
+    public const int WM_MBUTTONDOWN = 0x0207;
+    public const int WM_MBUTTONUP = 0x0208;
+    public const int VK_LBUTTON = 0x01;
+    public const int VK_MBUTTON = 0x04;
+    public const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020;
+    public const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
     public const int WM_KEYDOWN = 0x0100;
     public const int WM_SYSKEYDOWN = 0x0104;
     public const int VK_ESCAPE = 0x1B;
@@ -285,6 +291,23 @@ internal static class NativeMethods
     public static void SynthesizeLeftUp()
     {
         try { mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero); }
+        catch { }
+    }
+
+    [DllImport("user32.dll")]
+    public static extern short GetAsyncKeyState(int vKey);
+
+    public static bool IsKeyDown(int vKey) => (GetAsyncKeyState(vKey) & 0x8000) != 0;
+
+    /// <summary>Spielt einen Mittelklick an der aktuellen Zeigerposition nach (mit Kennung, damit der Hook ihn durchlässt).</summary>
+    public static void SynthesizeMiddleClick()
+    {
+        var marker = new UIntPtr(0x44434D43);
+        try
+        {
+            mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, marker);
+            mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, marker);
+        }
         catch { }
     }
 }

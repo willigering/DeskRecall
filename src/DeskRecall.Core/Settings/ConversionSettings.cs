@@ -32,6 +32,8 @@ public sealed class ConversionSettings
     public bool ShowProgressCard { get; set; } = true;
     /// <summary>Rechtsklick-Eintrag „Mit Desk Control umwandeln“ (nur für den eigenen Benutzer).</summary>
     public bool ContextMenuEntry { get; set; } = true;
+    /// <summary>Mittelklick auf eine Datei im Explorer oder auf dem Desktop öffnet das Umwandeln-Menü.</summary>
+    public bool MiddleClickOpensMenu { get; set; } = true;
     /// <summary>Einstellungen eines früher installierten Convy wurden einmalig übernommen.</summary>
     public bool ConvyImportDone { get; set; }
 

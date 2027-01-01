@@ -111,6 +111,7 @@ public sealed class ConversionSettingsViewModel : ObservableObject
     public bool NotifyWhenDone { get => C.NotifyWhenDone; set { C.NotifyWhenDone = value; Commit(nameof(NotifyWhenDone)); } }
     public bool ShowProgressCard { get => C.ShowProgressCard; set { C.ShowProgressCard = value; Commit(nameof(ShowProgressCard)); } }
     public bool ContextMenuEntry { get => C.ContextMenuEntry; set { C.ContextMenuEntry = value; Commit(nameof(ContextMenuEntry)); } }
+    public bool MiddleClickOpensMenu { get => C.MiddleClickOpensMenu; set { C.MiddleClickOpensMenu = value; Commit(nameof(MiddleClickOpensMenu)); } }
 
     public string? FfmpegPath => C.FfmpegPath;
     public string FfmpegStatus => _host.FfmpegStatusText();

@@ -26,6 +26,11 @@ public static class FfmpegArgumentBuilder
         }
 
         args.AddRange(["-i", inputPath]);
+        if (!s.ExportFrame && format.Category != CategoryKind.Audio && format.Id != "gif")
+        {
+            args.AddRange(["-map", "0:V:0"]);
+            if (!string.IsNullOrWhiteSpace(s.AudioCodec)) args.AddRange(["-map", "0:a:0?"]);
+        }
 
         if (format.Category == CategoryKind.Audio)
         {
@@ -62,8 +67,14 @@ public static class FfmpegArgumentBuilder
             args.AddRange(["-preset", s.Preset!]);
         if (string.Equals(codec, "libvpx-vp9", StringComparison.OrdinalIgnoreCase))
             args.AddRange(["-row-mt", "1"]);
+        var videoFilters = new List<string>();
         if (s.MaxHeight is int mh && mh > 0)
-            args.AddRange(["-vf", $"scale=-2:'min({mh},ih)'"]);
+            videoFilters.Add($"scale=-2:'min({mh},ih)'");
+        // Gerade Breite und Höhe: ungerade Maße ergeben sonst H.264 im Profil 4:4:4, das viele Abspieler nicht öffnen.
+        videoFilters.Add("scale=trunc(iw/2)*2:trunc(ih/2)*2");
+        args.AddRange(["-vf", string.Join(",", videoFilters)]);
+        // 8 Bit 4:2:0: 10-Bit- und 4:4:4-Quellen ergäben sonst MP4-Dateien, die Windows nicht abspielt.
+        args.AddRange(["-pix_fmt", "yuv420p"]);
 
         if (!string.IsNullOrWhiteSpace(s.AudioCodec))
         {

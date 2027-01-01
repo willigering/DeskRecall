@@ -130,18 +130,34 @@ internal sealed class ConversionService
 
     public async Task<string> ConvertAsync(ConversionPlan plan, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(plan.OutputPath) ?? ".");
+        if (OutputPaths.SamePath(plan.SourcePath, plan.OutputPath))
+            throw new InvalidOperationException("Ziel und Original sind dieselbe Datei. Bitte einen anderen Namen wählen.");
+        if (!File.Exists(plan.SourcePath))
+            throw new FileNotFoundException("Die Datei wurde nicht gefunden: " + plan.SourcePath);
+        var dir = Path.GetDirectoryName(plan.OutputPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         if (plan.SourceFamily == MediaFamily.Image && plan.Category == CategoryKind.Image)
         {
             return await ConvertImageAsync(plan, progress, cancellationToken).ConfigureAwait(false);
         }
 
 
-        var tools = LocateFfmpeg() ?? throw new InvalidOperationException("FFmpeg wurde nicht gefunden.");
+        var tools = LocateFfmpeg() ?? throw new InvalidOperationException(ConversionErrors.FfmpegMissing);
         var info = await Task.Run(() => Probe(plan.SourcePath), cancellationToken).ConfigureAwait(false);
+        if (plan.Category == CategoryKind.Audio && info is { HasAudio: false } && tools.Ffprobe is not null && info.Duration is not null)
+            throw new InvalidOperationException("Diese Datei hat keine Tonspur. Daraus lässt sich keine Audiodatei erstellen.");
         if (plan.Format.Id == "gif" && plan.Profile.Settings.GifMaxSourceRatio is double ratio && info is { FileSize: > 0 })
             return await ConvertGifWithinBudgetAsync(plan, tools, info, ratio, progress, cancellationToken).ConfigureAwait(false);
-        return await RunFfmpegAsync(plan, tools, info, null, null, progress, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await RunFfmpegAsync(plan, tools, info, null, null, progress, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException) when (plan.Profile.Settings.ExportFrame && (plan.FrameAtSeconds ?? plan.Profile.Settings.FrameAtSeconds ?? 1) > 0 && !cancellationToken.IsCancellationRequested)
+        {
+            // Sehr kurze Videos oder unbekannte Länge: das Einzelbild an der gewählten Stelle fehlt. Dann das erste Bild nehmen.
+            Log.Info("Einzelbild an der gewählten Stelle fehlgeschlagen, versuche das erste Bild.");
+            return await RunFfmpegAsync(plan with { FrameAtSeconds = 0 }, tools, info, null, null, progress, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>GIF wird so lange mit weniger Auflösung/Bildrate neu erzeugt, bis es im Größenbudget zum Video liegt.</summary>
@@ -224,9 +240,18 @@ internal sealed class ConversionService
                 try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
             });
             await Task.WhenAll(stdoutTask, proc.WaitForExitAsync(cancellationToken)).ConfigureAwait(false);
+            // Warten, bis auch die Fehlerausgabe vollständig gelesen ist.
+            proc.WaitForExit();
         }
         catch (OperationCanceledException)
         {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+            TryDelete(plan.OutputPath);
+            throw;
+        }
+        catch
+        {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
             TryDelete(plan.OutputPath);
             throw;
         }
@@ -243,9 +268,7 @@ internal sealed class ConversionService
             var err = TrimError(stderr.ToString());
             Log.Error("ffmpeg endete mit Code " + proc.ExitCode + ". " + err + " | Argumente: " + string.Join(" ", job.Arguments.Select(a => "\"" + a + "\"")));
             lock (stderr) Log.Error("ffmpeg-Ausgabe: " + stderr.ToString().Replace("\r", "").Replace("\n", " ¶ "));
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(err)
-                ? "Die Umwandlung ist fehlgeschlagen."
-                : "Die Umwandlung ist fehlgeschlagen. " + err);
+            throw new InvalidOperationException(ConversionErrors.FromFfmpeg(err, plan));
         }
 
         var length = new FileInfo(plan.OutputPath).Length;

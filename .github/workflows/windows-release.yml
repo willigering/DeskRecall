@@ -98,6 +98,8 @@ jobs:
           Die portable Variante (`DeskControl-*-portable-win-x64.zip`) enthält die Laufzeit und benötigt keine Installation.
           Die kleine Variante (`DeskControl-*-win-x64.zip`) setzt die .NET 10 Desktop Runtime x64 voraus.
 
+          Neu in 2.4.3: Das Umwandeln-Menü öffnet sich im Explorer und auf dem Desktop auch mit einem Mittelklick auf eine Datei; das lässt sich unter Einstellungen → Umwandeln abschalten. Nach einer fehlgeschlagenen Umwandlung bleibt das Menü weiter aufrufbar, und Fehler erscheinen als kurze deutsche Meldung. MP4-Dateien werden mit gerader Bildgröße und 8 Bit 4:2:0 erzeugt, damit sie sich in Windows abspielen lassen. Bilder: durchsichtige Stellen werden bei JPG, BMP und TIFF weiß, ICO-Dateien lassen sich als Quelle umwandeln, und Dateien mit Umlauten oder Leerzeichen im Namen funktionieren.
+
           Neu in 2.4.2: Das + zeigt auch ohne Zuordnung startbare Programme, aufgefüllt aus anderen Desktops, offenen Programmen und dem lokalen Windows-Startverlauf. „Alle starten“ erscheint nur, wenn noch etwas fehlt. Die Programmliste ist ein eigenes Fenster, damit ein Klick in die Suche sie nicht mehr in den Hintergrund schickt. Startmenü-Verknüpfungen mit nicht erkennbarem Ziel bleiben erhalten und werden über die Verknüpfung gestartet.
 
           Neu in 2.4.1: Das + auf jeder Desktop-Karte fasst auch das frühere „+ Programm hinzufügen“ zusammen. Es zeigt unter „Häufig geöffnet“ die Programme, die auf diesem Desktop am häufigsten geöffnet werden. „Weitere Programme“ zeigt die übrigen Programme aus Profil und Regeln sowie die installierten Programme, mit Suche und „Zuordnen“. „Alle starten“ öffnet weiterhin nur die fehlenden Programme aus Profil und Regeln dieses Desktops.

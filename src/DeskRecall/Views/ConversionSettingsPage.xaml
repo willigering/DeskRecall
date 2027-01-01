@@ -51,6 +51,14 @@
             </CheckBox>
         </Border>
         <Border Style="{StaticResource SettingsCard}">
+            <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding MiddleClickOpensMenu}">
+                <StackPanel>
+                    <TextBlock Text="Mittelklick auf eine Datei öffnet das Umwandeln-Menü" />
+                    <TextBlock Text="Nur im Explorer und auf dem Desktop. Liegt keine umwandelbare Datei unter dem Zeiger, bleibt der Mittelklick normal. In anderen Programmen ändert sich nichts." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </CheckBox>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowProgressCard}">
                 <StackPanel>
                     <TextBlock Text="Fortschritt anzeigen" />

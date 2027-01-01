@@ -1,4 +1,6 @@
-Desk Control 2.4.2
+Desk Control 2.4.3
+
+Neu in 2.4.3: Das Umwandeln-Menü öffnet sich im Explorer und auf dem Desktop auch mit einem Mittelklick auf eine Datei; das lässt sich unter Einstellungen → Umwandeln abschalten. Nach einer fehlgeschlagenen Umwandlung bleibt das Menü weiter aufrufbar, und Fehler erscheinen als kurze deutsche Meldung. MP4-Dateien werden mit gerader Bildgröße und 8 Bit 4:2:0 erzeugt, damit sie sich in Windows abspielen lassen. Bilder: durchsichtige Stellen werden bei JPG, BMP und TIFF weiß, ICO-Dateien lassen sich als Quelle umwandeln, und Dateien mit Umlauten oder Leerzeichen im Namen funktionieren.
 
 Das + zeigt jetzt auch ohne Zuordnung startbare Programme: Zuerst die häufig geöffneten Programme dieses Desktops, dann Programme aus Profil und Regeln, danach häufig geöffnete Programme der anderen Desktops, gerade offene Programme und den lokalen Windows-Startverlauf. Ist gar nichts davon vorhanden, stehen dort direkt installierte Programme. „Alle starten“ erscheint nur, wenn aus Profil und Regeln noch etwas zu starten ist; der lange Hinweistext ist entfallen.
 

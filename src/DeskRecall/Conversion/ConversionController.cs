@@ -75,9 +75,12 @@ public sealed class ConversionController : IConversionHost, IDisposable
         {
             HoldMilliseconds = S.HoldMilliseconds,
             Paused = !S.Enabled,
-            IsPointOnMenu = (x, y) => _menu is { IsVisible: true } && _menu.HitTestPhysical(x, y)
+            MiddleClickEnabled = S.MiddleClickOpensMenu,
+            IsPointOnMenu = (x, y) => _menu is { IsVisible: true } && _menu.HitTestPhysical(x, y),
+            IsExplorerOrDesktopPoint = FileLocator.IsExplorerOrDesktopAt
         };
         _hook.HoldReached += OnHoldReached;
+        _hook.MiddleClicked += OnMiddleClicked;
         _hook.EscapePressed += () => Dispatch(CloseMenu);
         _hook.ClickOutside += () => Dispatch(CloseMenu);
         _hook.MenuClick += (x, y) => Dispatch(() => { if (_menu is { IsVisible: true } menu) menu.ClickPhysical(x, y); });
@@ -87,11 +90,20 @@ public sealed class ConversionController : IConversionHost, IDisposable
         _menuWatchdog = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _menuWatchdog.Tick += (_, _) =>
         {
-            if (_hook is { MenuOpen: true } && (_menu is null || !_menu.IsVisible))
+            try
             {
-                Log.Info("Menü-Sperre des Hooks war hängen geblieben und wurde gelöst.");
-                _hook.NotifyMenuClosed();
+                if (_hook is { MenuOpen: true } && (_menu is null || !_menu.IsVisible))
+                {
+                    Log.Info("Menü-Sperre des Hooks war hängen geblieben und wurde gelöst.");
+                    _hook.NotifyMenuClosed();
+                }
+                if (_hook is { IsRunning: false } && _started)
+                {
+                    Log.Info("Maus-Überwachung lief nicht mehr und wird neu gestartet.");
+                    _hook.Recover();
+                }
             }
+            catch (Exception ex) { Log.Error("Prüfung der Maus-Überwachung fehlgeschlagen.", ex); }
         };
         _menuWatchdog.Start();
         Log.Info($"Umwandeln bereit. Haltezeit={S.HoldMilliseconds} ms, aktiv={S.Enabled}, Hook={_hook.IsRunning}");
@@ -111,6 +123,7 @@ public sealed class ConversionController : IConversionHost, IDisposable
         {
             _hook.HoldMilliseconds = S.HoldMilliseconds;
             _hook.Paused = !S.Enabled;
+            _hook.MiddleClickEnabled = S.MiddleClickOpensMenu;
         }
         if (!S.Enabled) CloseMenu();
         SyncContextMenu();
@@ -129,6 +142,51 @@ public sealed class ConversionController : IConversionHost, IDisposable
     static void Dispatch(Action a) => Application.Current?.Dispatcher.BeginInvoke(a);
 
     // ---- Menü
+
+    /// <summary>
+    /// Mittelklick im Explorer oder auf dem Desktop (Threadpool-Thread). true, wenn eine umwandelbare Datei unter dem
+    /// Zeiger lag und das Menü geöffnet wird; false, damit der Hook den Mittelklick unverändert nachspielt.
+    /// </summary>
+    bool OnMiddleClicked(int physicalX, int physicalY)
+    {
+        if (!S.Enabled || !S.MiddleClickOpensMenu) return false;
+        try
+        {
+            var located = FileLocator.TryGetFileAt(physicalX, physicalY);
+            if (located is null || !FileClassifier.IsSupported(located.Path)) return false;
+            Dispatch(() =>
+            {
+                try
+                {
+                    if (!S.Enabled || !S.MiddleClickOpensMenu) return;
+                    OpenMenuAt(located.Path, located.BoundsPhysical, located.BoundsAreExact, physicalX, physicalY);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Umwandeln-Menü nach Mittelklick fehlgeschlagen.", ex);
+                    RecoverAfterFailure();
+                }
+            });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Datei-Erkennung beim Mittelklick fehlgeschlagen.", ex);
+            return false;
+        }
+    }
+
+    /// <summary>Nach einem Fehler: Menü schließen, Sperren lösen und die Maus-Überwachung neu setzen.</summary>
+    void RecoverAfterFailure()
+    {
+        // Ein inzwischen neu geöffnetes Menü nicht schließen.
+        if (_menu is null || !_menu.IsVisible)
+        {
+            try { CloseMenu(); } catch (Exception ex) { Log.Error("Menü konnte nicht geschlossen werden.", ex); }
+            try { _hook?.Recover(); } catch (Exception ex) { Log.Error("Maus-Überwachung konnte nicht zurückgesetzt werden.", ex); }
+        }
+        Interlocked.Exchange(ref _locating, 0);
+    }
 
     /// <summary>Läuft auf einem Threadpool-Thread: die Suche nach der Datei darf die Oberfläche nicht blockieren.</summary>
     void OnHoldReached(int physicalX, int physicalY)
@@ -236,13 +294,21 @@ public sealed class ConversionController : IConversionHost, IDisposable
 
     public void CloseMenu()
     {
-        if (_menu is null) { _hook?.NotifyMenuClosed(); return; } // Sperre des Hooks auf jeden Fall lösen, sonst reagiert das Halten nicht mehr
-        _menu.RequestClose -= CloseMenu;
-        _menu.ProfileChosen -= OnProfileChosen;
-        _menu.CloseMenu();
-        _menu.Close();
+        var menu = _menu;
         _menu = null;
-        _hook?.NotifyMenuClosed();
+        try
+        {
+            if (menu is null) return;
+            menu.RequestClose -= CloseMenu;
+            menu.ProfileChosen -= OnProfileChosen;
+            try { menu.CloseMenu(); } catch (Exception ex) { Log.Error("Menü konnte nicht ausgeblendet werden.", ex); }
+            try { menu.Close(); } catch (Exception ex) { Log.Error("Menü konnte nicht geschlossen werden.", ex); }
+        }
+        finally
+        {
+            // Sperre des Hooks auf jeden Fall lösen, sonst reagiert das Halten nicht mehr
+            _hook?.NotifyMenuClosed();
+        }
     }
 
     async void OnProfileChosen(ConversionPlan plan)
@@ -297,8 +363,19 @@ public sealed class ConversionController : IConversionHost, IDisposable
         catch (Exception ex)
         {
             Log.Error("Umwandlung konnte nicht gestartet werden.", ex);
-            Dialogs.Show("Fehler", "Die Umwandlung konnte nicht gestartet werden: " + ex.Message);
+            ShowError("Die Umwandlung konnte nicht gestartet werden. " + ConversionErrors.FromException(ex));
         }
+        finally
+        {
+            // Nach jedem Versuch muss das Menü wieder aufrufbar sein.
+            if (_menu is null) _hook?.NotifyMenuClosed();
+        }
+    }
+
+    void ShowError(string message)
+    {
+        try { Dialogs.Show("Umwandlung fehlgeschlagen", message + "\n\nDas Umwandeln-Menü funktioniert weiter: Datei gedrückt halten oder mit der mittleren Maustaste anklicken."); }
+        catch (Exception ex) { Log.Error("Fehlermeldung konnte nicht angezeigt werden.", ex); }
     }
 
     // ---- Aufträge
@@ -354,13 +431,15 @@ public sealed class ConversionController : IConversionHost, IDisposable
         catch (Exception ex)
         {
             Log.Error("Umwandlung fehlgeschlagen.", ex);
-            Dialogs.Show("Umwandlung fehlgeschlagen", ex.Message);
+            ShowError(ConversionErrors.FromException(ex));
         }
         finally
         {
             _jobs.Remove(cts);
             cts.Dispose();
-            SetBusy(_jobs.Count > 0 ? $"{_jobs.Count} Umwandlung(en) laufen" : null, null, null);
+            try { SetBusy(_jobs.Count > 0 ? $"{_jobs.Count} Umwandlung(en) laufen" : null, null, null); }
+            catch (Exception ex) { Log.Error("Fortschrittskarte konnte nicht aktualisiert werden.", ex); _card = null; }
+            RecoverAfterFailure();
         }
     }
 

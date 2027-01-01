@@ -20,9 +20,26 @@ public sealed record ImageResult(long SourceBytes, long OutputBytes)
 /// <summary>Bildumwandlung mit ImageSharp – ohne externe Werkzeuge.</summary>
 public static class ImageConversion
 {
+    /// <summary>Liest die ganze Datei in den Speicher und gibt sie sofort wieder frei (auch wenn ein anderes Programm sie geöffnet hat).</summary>
+    public static byte[] ReadAllBytesShared(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var ms = new MemoryStream();
+        fs.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    /// <summary>Lädt ein Bild aus dem Speicher; ICO-Dateien über den eigenen Leser.</summary>
+    static Image LoadImage(string path)
+    {
+        var bytes = ReadAllBytesShared(path);
+        if (IcoReader.IsIco(bytes)) return IcoReader.Decode(bytes);
+        return Image.Load(bytes);
+    }
+
     public static MediaInfo Probe(string path)
     {
-        using var image = Image.Load(path);
+        using var image = LoadImage(path);
         return new MediaInfo
         {
             Width = image.Width,
@@ -58,7 +75,7 @@ public static class ImageConversion
     /// </summary>
     static void SmartConvert(string inputPath, string outputPath, ConversionProfile profile, string ext, long sourceBytes, CancellationToken ct)
     {
-        using var image = Image.Load(inputPath);
+        using var image = LoadImage(inputPath);
         image.Mutate(c => c.AutoOrient());
         ApplyResize(image, profile.Settings.MaxImageEdge, null);
 
@@ -92,14 +109,14 @@ public static class ImageConversion
                     if (best is null || bytes.Length < best.Length) best = bytes;
                     if (bytes.Length <= target)
                     {
-                        File.WriteAllBytes(outputPath, bytes);
+                        WriteBytes(outputPath, bytes);
                         return;
                     }
                 }
             }
             finally { scaled?.Dispose(); }
         }
-        File.WriteAllBytes(outputPath, best ?? throw new InvalidOperationException("Das Bild konnte nicht komprimiert werden."));
+        WriteBytes(outputPath, best ?? throw new InvalidOperationException("Das Bild konnte nicht komprimiert werden."));
     }
 
     static IEnumerable<byte[]> Candidates(Image image, string ext, EncoderSettings s, bool photoLike, int step)
@@ -113,8 +130,11 @@ public static class ImageConversion
         {
             case "jpg":
             case "jpeg":
-                foreach (var q in qualities)
-                    yield return Encode(image, new JpegEncoder { Quality = q });
+                using (var flat = FlattenedClone(image))
+                {
+                    foreach (var q in qualities)
+                        yield return Encode(flat, new JpegEncoder { Quality = q });
+                }
                 break;
 
             case "webp":
@@ -141,6 +161,12 @@ public static class ImageConversion
         }
     }
 
+    static Image FlattenedClone(Image image)
+    {
+        var clone = image.Clone(c => c.BackgroundColor(Color.White));
+        return clone;
+    }
+
     static byte[] Encode(Image image, SixLabors.ImageSharp.Formats.IImageEncoder encoder)
     {
         using var ms = new MemoryStream();
@@ -152,7 +178,7 @@ public static class ImageConversion
     {
         cancellationToken.ThrowIfCancellationRequested();
         var ext = FileClassifier.ExtensionOf(outputPath).TrimStart('.');
-        using var image = Image.Load(inputPath);
+        using var image = LoadImage(inputPath);
         image.Mutate(c => c.AutoOrient());
         ApplyResize(image, profile.Settings.MaxImageEdge, profile.Settings.IcoSizes);
         cancellationToken.ThrowIfCancellationRequested();
@@ -160,33 +186,101 @@ public static class ImageConversion
         var dir = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-        switch (ext)
+        // Erst vollständig in den Speicher kodieren, dann schreiben: eine halb geschriebene Datei bleibt so nie liegen.
+        byte[] bytes;
+        using (var ms = new MemoryStream())
         {
-            case "jpg":
-            case "jpeg":
-                image.Save(outputPath, new JpegEncoder { Quality = profile.Settings.ImageQuality ?? 90 });
-                break;
-            case "png":
-                image.Save(outputPath, new PngEncoder { CompressionLevel = ToPngLevel(profile.Settings.PngCompression) });
-                break;
-            case "webp":
-                image.Save(outputPath, new WebpEncoder { Quality = profile.Settings.ImageQuality ?? 90 });
-                break;
-            case "bmp":
-                image.Save(outputPath, new BmpEncoder());
-                break;
-            case "gif":
-                image.Save(outputPath, new GifEncoder());
-                break;
-            case "tif":
-            case "tiff":
-                image.Save(outputPath, new TiffEncoder());
-                break;
-            case "ico":
-                WriteIco(image, outputPath, profile.Settings.IcoSizes ?? [16, 32, 48, 256]);
-                break;
-            default:
-                throw new NotSupportedException("Dieses Bildformat wird nicht unterstützt: " + ext);
+            switch (ext)
+            {
+                case "jpg":
+                case "jpeg":
+                    FlattenOnWhite(image);
+                    image.Save(ms, new JpegEncoder { Quality = profile.Settings.ImageQuality ?? 90 });
+                    break;
+                case "png":
+                    image.Save(ms, new PngEncoder { CompressionLevel = ToPngLevel(profile.Settings.PngCompression) });
+                    break;
+                case "webp":
+                    image.Save(ms, new WebpEncoder { Quality = profile.Settings.ImageQuality ?? 90 });
+                    break;
+                case "bmp":
+                    // BMP speichert keine brauchbare Transparenz: durchsichtige Stellen werden weiß.
+                    FlattenOnWhite(image);
+                    image.Save(ms, new BmpEncoder { BitsPerPixel = BmpBitsPerPixel.Pixel24 });
+                    break;
+                case "gif":
+                    // Durchsichtige Stellen behalten, halb durchsichtige auf Weiß legen (GIF kennt nur ganz oder gar nicht durchsichtig).
+                    PrepareGifTransparency(image);
+                    image.Save(ms, new GifEncoder { ColorTableMode = GifColorTableMode.Local });
+                    break;
+                case "tif":
+                case "tiff":
+                    FlattenOnWhite(image);
+                    image.Save(ms, new TiffEncoder());
+                    break;
+                case "ico":
+                    WriteIco(image, ms, profile.Settings.IcoSizes ?? [16, 32, 48, 256]);
+                    break;
+                default:
+                    throw new NotSupportedException("Dieses Bildformat wird nicht unterstützt: " + ext);
+            }
+            bytes = ms.ToArray();
+        }
+        WriteBytes(outputPath, bytes);
+    }
+
+    static void PrepareGifTransparency(Image image)
+    {
+        if (image is Image<Rgba32> rgba)
+        {
+            rgba.ProcessPixelRows(acc =>
+            {
+                for (var y = 0; y < acc.Height; y++)
+                {
+                    var row = acc.GetRowSpan(y);
+                    for (var x = 0; x < row.Length; x++)
+                    {
+                        ref var px = ref row[x];
+                        if (px.A < 128) px = new Rgba32(0, 0, 0, 0);
+                        else if (px.A < 255)
+                        {
+                            var a = px.A / 255f;
+                            px = new Rgba32((byte)(px.R * a + 255 * (1 - a)), (byte)(px.G * a + 255 * (1 - a)), (byte)(px.B * a + 255 * (1 - a)), 255);
+                        }
+                    }
+                }
+            });
+            return;
+        }
+        using var clone = image.CloneAs<Rgba32>();
+        PrepareGifTransparency(clone);
+        // andere Pixelformate: über Klon nicht zurückschreibbar, daher Weiß als sichere Wahl
+        FlattenOnWhite(image);
+    }
+
+    /// <summary>Legt durchsichtige Stellen auf weißen Hintergrund (für JPG und BMP, die keine Transparenz kennen).</summary>
+    static void FlattenOnWhite(Image image)
+        => image.Mutate(c => c.BackgroundColor(Color.White));
+
+    /// <summary>Schreibt erst in eine Nebendatei und benennt sie dann um. Ein schreibgeschütztes Ziel wird vorher freigegeben.</summary>
+    static void WriteBytes(string outputPath, byte[] bytes)
+    {
+        var dir = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var tmp = outputPath + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+        try
+        {
+            File.WriteAllBytes(tmp, bytes);
+            if (File.Exists(outputPath))
+            {
+                var attr = File.GetAttributes(outputPath);
+                if ((attr & FileAttributes.ReadOnly) != 0) File.SetAttributes(outputPath, attr & ~FileAttributes.ReadOnly);
+            }
+            File.Move(tmp, outputPath, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
         }
     }
 
@@ -208,7 +302,7 @@ public static class ImageConversion
         return (PngCompressionLevel)v;
     }
 
-    static void WriteIco(Image source, string outputPath, int[] sizes)
+    static void WriteIco(Image source, Stream output, int[] sizes)
     {
         var images = new List<(int Width, byte[] Png)>(sizes.Length);
         foreach (var size in sizes.Distinct().OrderBy(s => s))
@@ -226,6 +320,6 @@ public static class ImageConversion
             frame.Save(ms, new PngEncoder());
             images.Add((size, ms.ToArray()));
         }
-        IcoWriter.Write(outputPath, images);
+        IcoWriter.Write(output, images);
     }
 }
