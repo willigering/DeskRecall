@@ -33,6 +33,22 @@ public static class ConversionErrors
             : "Die Umwandlung ist fehlgeschlagen. " + e;
     }
 
+    /// <summary>Deutsche Fehlermeldung, die das gefundene FFmpeg mit Version und Pfad nennt.</summary>
+    public static string ForFfmpegFailure(string err, ConversionPlan plan, FfmpegCapabilities caps)
+    {
+        var e = err ?? string.Empty;
+        var where = caps.Describe();
+        if (FfmpegOptionProblem(e))
+            return where + " kennt eine Option oder einen Encoder nicht, den die Umwandlung braucht. Bitte FFmpeg aktualisieren: unter Einstellungen → Umwandeln „FFmpeg herunterladen“ oder eine aktuelle ffmpeg.exe auswählen.";
+        if (e.Contains("Unknown encoder", StringComparison.OrdinalIgnoreCase) || e.Contains("Error selecting an encoder", StringComparison.OrdinalIgnoreCase) || e.Contains("Encoder not found", StringComparison.OrdinalIgnoreCase))
+            return where + " kann dieses Format nicht erzeugen, weil der passende Encoder fehlt. Bitte FFmpeg aktualisieren: unter Einstellungen → Umwandeln „FFmpeg herunterladen“.";
+        return FromFfmpeg(e, plan) + " (" + where + ")";
+    }
+
+    static bool FfmpegOptionProblem(string e)
+        => e.Contains("Option not found", StringComparison.OrdinalIgnoreCase)
+           || e.Contains("Unrecognized option", StringComparison.OrdinalIgnoreCase);
+
     public static string FromException(Exception ex)
     {
         switch (ex)

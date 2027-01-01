@@ -47,7 +47,7 @@ Esc oder ein Klick daneben schließt das Menü. Alternativ gibt es im Explorer d
 Unter **Einstellungen → Umwandeln** stellst du Haltezeit, Speicherort („Neben dem Original“, „Jedes Mal fragen (Speichern als …)“ oder ein fester Ordner), Dateinamen-Vermerk, Fortschrittskarte, Ton, den Rechtsklick-Eintrag und den Mittelklick ein. Der Mittelklick ist standardmäßig eingeschaltet. Waren Einstellungen aus Convy vorhanden, übernimmt Desk Control sie beim ersten Start einmalig.
 
 - **Bilder** werden direkt umgewandelt, ohne Zusatzprogramm.
-- **Video und Audio** brauchen FFmpeg. Desk Control lädt es nur auf deinen Wunsch von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (ca. 150 MB) in den Datenordner. Ein vorhandenes FFmpeg (neben der EXE, im PATH oder aus Convy) wird automatisch benutzt. FFmpeg ist nicht im Download enthalten.
+- **Video und Audio** brauchen FFmpeg. Desk Control lädt es nur auf deinen Wunsch von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (ca. 150 MB) in den Datenordner. Ein vorhandenes FFmpeg (neben der EXE, im PATH oder aus Convy) wird automatisch benutzt. FFmpeg ist nicht im Download enthalten. Fehlt dem gefundenen FFmpeg ein Encoder, etwa libx264, weicht Desk Control auf einen vorhandenen Encoder aus. Wenn das nicht geht, nennt die Fehlermeldung Version und Pfad des gefundenen FFmpeg.
 - **PDF ist noch nicht enthalten.** PDF-Dateien öffnen kein Umwandeln-Menü.
 - Wenn du Convy bisher zusätzlich laufen hattest, kannst du es beenden und aus dem Autostart nehmen.
 

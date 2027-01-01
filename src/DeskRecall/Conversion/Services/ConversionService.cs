@@ -185,7 +185,34 @@ internal sealed class ConversionService
 
     async Task<string> RunFfmpegAsync(ConversionPlan plan, FfmpegPaths tools, MediaInfo? info, int? gifHeight, int? gifFps, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
-        var job = FfmpegArgumentBuilder.Build(plan.SourcePath, plan.OutputPath, plan.Profile, plan.Format, info, plan.FrameAtSeconds, gifHeight, gifFps);
+        var caps = await Task.Run(() => FfmpegCapabilities.Get(tools.Ffmpeg), cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await RunFfmpegOnceAsync(plan, tools, info, gifHeight, gifFps, caps, minimal: false, progress, cancellationToken).ConfigureAwait(false);
+        }
+        catch (FfmpegFailedException ex) when (ex.OptionOrEncoderProblem && !cancellationToken.IsCancellationRequested)
+        {
+            // Zweiter Versuch mit einfachem, sicherem Aufruf (ohne Zusatzoptionen, mit vorhandenem Ersatz-Encoder).
+            Log.Info("FFmpeg meldet eine unbekannte Option oder einen fehlenden Encoder. Zweiter Versuch mit einfachem Aufruf.");
+            TryDelete(plan.OutputPath);
+            try
+            {
+                return await RunFfmpegOnceAsync(plan, tools, info, gifHeight, gifFps, caps, minimal: true, progress, cancellationToken).ConfigureAwait(false);
+            }
+            catch (FfmpegFailedException ex2)
+            {
+                throw new InvalidOperationException(ConversionErrors.ForFfmpegFailure(ex2.ShortError, plan, caps));
+            }
+        }
+        catch (FfmpegFailedException ex)
+        {
+            throw new InvalidOperationException(ConversionErrors.ForFfmpegFailure(ex.ShortError, plan, caps));
+        }
+    }
+
+    async Task<string> RunFfmpegOnceAsync(ConversionPlan plan, FfmpegPaths tools, MediaInfo? info, int? gifHeight, int? gifFps, FfmpegCapabilities caps, bool minimal, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        var job = FfmpegArgumentBuilder.Build(plan.SourcePath, plan.OutputPath, plan.Profile, plan.Format, info, plan.FrameAtSeconds, gifHeight, gifFps, caps, minimal);
         var parser = new FfmpegProgressParser(info?.Duration);
 
         var psi = new ProcessStartInfo
@@ -199,7 +226,8 @@ internal sealed class ConversionService
             StandardErrorEncoding = Encoding.UTF8
         };
         foreach (var arg in job.Arguments) psi.ArgumentList.Add(arg);
-        Log.Info("FFmpeg: " + tools.Ffmpeg + (File.Exists(tools.Ffmpeg) ? " (" + new FileInfo(tools.Ffmpeg).Length / 1024 / 1024 + " MB)" : ""));
+        Log.Info(caps.Describe() + (minimal ? " – einfacher Aufruf" : ""));
+        Log.Info("FFmpeg-Aufruf: \"" + tools.Ffmpeg + "\" " + string.Join(" ", job.Arguments.Select(a => "\"" + a + "\"")));
 
         using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var stderr = new StringBuilder();
@@ -268,7 +296,8 @@ internal sealed class ConversionService
             var err = TrimError(stderr.ToString());
             Log.Error("ffmpeg endete mit Code " + proc.ExitCode + ". " + err + " | Argumente: " + string.Join(" ", job.Arguments.Select(a => "\"" + a + "\"")));
             lock (stderr) Log.Error("ffmpeg-Ausgabe: " + stderr.ToString().Replace("\r", "").Replace("\n", " ¶ "));
-            throw new InvalidOperationException(ConversionErrors.FromFfmpeg(err, plan));
+            var full = stderr.ToString();
+            throw new FfmpegFailedException(err, FfmpegFailedException.IsOptionOrEncoderProblem(full));
         }
 
         var length = new FileInfo(plan.OutputPath).Length;
@@ -333,4 +362,24 @@ internal sealed class ConversionService
         if (last is null) return string.Empty;
         return last.Length > 180 ? last[..180] + "…" : last;
     }
+}
+
+/// <summary>FFmpeg ist mit einem Fehler beendet worden.</summary>
+internal sealed class FfmpegFailedException : InvalidOperationException
+{
+    public string ShortError { get; }
+    public bool OptionOrEncoderProblem { get; }
+
+    public FfmpegFailedException(string shortError, bool optionOrEncoderProblem) : base(shortError)
+    {
+        ShortError = shortError;
+        OptionOrEncoderProblem = optionOrEncoderProblem;
+    }
+
+    public static bool IsOptionOrEncoderProblem(string stderr)
+        => stderr.Contains("Option not found", StringComparison.OrdinalIgnoreCase)
+           || stderr.Contains("Unrecognized option", StringComparison.OrdinalIgnoreCase)
+           || stderr.Contains("Unknown encoder", StringComparison.OrdinalIgnoreCase)
+           || stderr.Contains("Error selecting an encoder", StringComparison.OrdinalIgnoreCase)
+           || stderr.Contains("Encoder not found", StringComparison.OrdinalIgnoreCase);
 }

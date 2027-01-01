@@ -5,7 +5,7 @@ public sealed record FfmpegJob(IReadOnlyList<string> Arguments, string OutputPat
 /// <summary>Baut echte ffmpeg-Aufrufe. Führt nichts aus und erfindet keine Parameter.</summary>
 public static class FfmpegArgumentBuilder
 {
-    public static FfmpegJob Build(string inputPath, string outputPath, ConversionProfile profile, OutputFormat format, MediaInfo? info, double? frameAt = null, int? gifHeight = null, int? gifFps = null)
+    public static FfmpegJob Build(string inputPath, string outputPath, ConversionProfile profile, OutputFormat format, MediaInfo? info, double? frameAt = null, int? gifHeight = null, int? gifFps = null, FfmpegCapabilities? caps = null, bool minimal = false)
     {
         var s = profile.Settings;
         var args = new List<string> { "-hide_banner", "-nostats", "-progress", "pipe:1", "-y" };
@@ -22,7 +22,7 @@ public static class FfmpegArgumentBuilder
             if (format.Id == "webp" && s.ImageQuality is int wq)
                 args.AddRange(["-quality", wq.ToString()]);
             args.Add(outputPath);
-            return new FfmpegJob(args, outputPath);
+            return Finish(args, outputPath, profile, format, caps, minimal);
         }
 
         args.AddRange(["-i", inputPath]);
@@ -37,7 +37,7 @@ public static class FfmpegArgumentBuilder
             args.Add("-vn");
             BuildAudio(args, format, s);
             args.Add(outputPath);
-            return new FfmpegJob(args, outputPath);
+            return Finish(args, outputPath, profile, format, caps, minimal);
         }
 
         if (format.Id == "gif")
@@ -51,7 +51,7 @@ public static class FfmpegArgumentBuilder
                 "-an",
                 outputPath
             ]);
-            return new FfmpegJob(args, outputPath);
+            return Finish(args, outputPath, profile, format, caps, minimal);
         }
 
         // Video
@@ -89,8 +89,139 @@ public static class FfmpegArgumentBuilder
             args.AddRange(["-movflags", "+faststart"]);
 
         args.Add(outputPath);
+        return Finish(args, outputPath, profile, format, caps, minimal);
+    }
+
+
+    static FfmpegJob Finish(List<string> args, string outputPath, ConversionProfile profile, OutputFormat format, FfmpegCapabilities? caps, bool minimal)
+    {
+        if (minimal) MakeMinimal(args, profile, format);
+        if (caps is { Known: true }) AdaptToEncoders(args, profile, format, caps);
         return new FfmpegJob(args, outputPath);
     }
+
+    static int IndexOfPair(List<string> args, string key, string? value = null)
+    {
+        for (var i = 0; i < args.Count - 1; i++)
+            if (args[i] == key && (value is null || args[i + 1] == value)) return i;
+        return -1;
+    }
+
+    static void RemovePair(List<string> args, string key)
+    {
+        int i;
+        while ((i = args.IndexOf(key)) >= 0 && i < args.Count - 1) args.RemoveRange(i, 2);
+    }
+
+    static void RemoveFlag(List<string> args, string key) => args.RemoveAll(a => a == key);
+
+    /// <summary>Einfacher, sicherer Aufruf für den zweiten Versuch: ohne Zusatzoptionen, die ältere oder eingeschränkte Builds nicht kennen.</summary>
+    static void MakeMinimal(List<string> args, ConversionProfile profile, OutputFormat format)
+    {
+        // Optionale Stream-Auswahl entfernen (das "?" kennen erst neuere Builds sicher als Teil der Syntax; ohne -map wählt ffmpeg selbst).
+        for (var i = args.Count - 2; i >= 0; i--)
+            if (args[i] == "-map") args.RemoveRange(i, 2);
+        RemovePair(args, "-preset");
+        RemovePair(args, "-row-mt");
+        RemovePair(args, "-tag:v");
+        RemovePair(args, "-quality");
+        var crf = IndexOfPair(args, "-crf");
+        if (crf >= 0)
+        {
+            var q = MapCrfToQ(args[crf + 1]);
+            args.RemoveRange(crf, 2);
+            var b = IndexOfPair(args, "-b:v", "0");
+            if (b >= 0) args.RemoveRange(b, 2);
+            // Feste Qualitätsstufe statt CRF.
+            args.Insert(crf, "-q:v");
+            args.Insert(crf + 1, q);
+        }
+    }
+
+    static string MapCrfToQ(string crf)
+    {
+        if (!int.TryParse(crf, out var c)) return "5";
+        return Math.Clamp((int)Math.Round(c / 6.0), 2, 12).ToString();
+    }
+
+    /// <summary>Ersetzt Encoder, die dieses FFmpeg nicht hat, durch vorhandene und entfernt Optionen, die der Ersatz nicht kennt.</summary>
+    static void AdaptToEncoders(List<string> args, ConversionProfile profile, OutputFormat format, FfmpegCapabilities caps)
+    {
+        var ci = IndexOfPair(args, "-c:v");
+        if (ci >= 0)
+        {
+            var codec = args[ci + 1];
+            if (!caps.Has(codec))
+            {
+                string? replacement = codec switch
+                {
+                    "libx264" => First(caps, "libopenh264", "h264_mf", "mpeg4"),
+                    "libx265" => First(caps, "libx264", "libopenh264", "h264_mf", "hevc_mf", "mpeg4"),
+                    "libvpx-vp9" => First(caps, "libvpx", "libvpx-vp9"),
+                    _ => null
+                };
+                if (replacement is null && codec == "libvpx-vp9")
+                {
+                    // Kein VP9-Encoder: CRF und row-mt entfernen, damit die Meldung „Encoder fehlt“ lautet statt „Option not found“.
+                    var c0 = IndexOfPair(args, "-crf");
+                    if (c0 >= 0) args.RemoveRange(c0, 2);
+                    var b0 = IndexOfPair(args, "-b:v", "0");
+                    if (b0 >= 0) args.RemoveRange(b0, 2);
+                    RemovePair(args, "-row-mt");
+                }
+                if (replacement is not null)
+                {
+                    args[ci + 1] = replacement;
+                    if (codec == "libx265" && replacement != "libx265") RemovePair(args, "-tag:v");
+                    if (replacement is not ("libx264" or "libx265"))
+                    {
+                        var crf = IndexOfPair(args, "-crf");
+                        if (crf >= 0)
+                        {
+                            var q = MapCrfToQ(args[crf + 1]);
+                            args.RemoveRange(crf, 2);
+                            var b = IndexOfPair(args, "-b:v", "0");
+                            if (b >= 0) args.RemoveRange(b, 2);
+                            args.Insert(crf, "-q:v");
+                            args.Insert(crf + 1, q);
+                        }
+                        RemovePair(args, "-preset");
+                        RemovePair(args, "-row-mt");
+                        if (replacement != "libx265") RemovePair(args, "-tag:v");
+                    }
+                }
+            }
+        }
+
+        var ai = IndexOfPair(args, "-c:a");
+        if (ai >= 0)
+        {
+            var codec = args[ai + 1];
+            if (!caps.Has(codec))
+            {
+                string? replacement = codec switch
+                {
+                    "libmp3lame" => First(caps, "mp3", "libshine"),
+                    "libopus" => First(caps, "opus"),
+                    "libvorbis" => First(caps, "vorbis"),
+                    "aac" => First(caps, "aac_mf"),
+                    _ => null
+                };
+                if (replacement is not null) args[ai + 1] = replacement;
+            }
+        }
+
+        // Einzelbild als WebP: "-quality" gehört zu libwebp. Ohne libwebp lieber PNG/JPEG-Weg? Dann Option entfernen.
+        if (format.Id == "webp" && !caps.Has("libwebp") && !caps.Has("libwebp_anim"))
+            RemovePair(args, "-quality");
+        if (format.Id == "png" && profile.Settings.ExportFrame && !caps.Has("png") && caps.Has("mjpeg"))
+        {
+            // Kein PNG-Encoder: geht nicht ohne Formatwechsel. Unverändert lassen, Fehler wird verständlich gemeldet.
+        }
+    }
+
+    static string? First(FfmpegCapabilities caps, params string[] names)
+        => names.FirstOrDefault(n => caps.Encoders.Contains(n));
 
     static void BuildAudio(List<string> args, OutputFormat format, EncoderSettings s)
     {
