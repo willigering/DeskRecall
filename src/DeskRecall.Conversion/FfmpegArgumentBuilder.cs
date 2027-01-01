@@ -1,4 +1,7 @@
-﻿namespace DeskRecall.Conversion;
+﻿using System.Diagnostics;
+using System.Text;
+
+namespace DeskRecall.Conversion;
 
 public sealed record FfmpegJob(IReadOnlyList<string> Arguments, string OutputPath);
 
@@ -284,57 +287,253 @@ public static class FfmpegArgumentBuilder
     }
 }
 
-/// <summary>Sucht ffmpeg.exe und ffprobe.exe an den dokumentierten Orten, ohne sie mitzuliefern.</summary>
+/// <summary>Sucht ffmpeg.exe und ffprobe.exe an den dokumentierten Orten, ohne sie mitzuliefern.
+/// Jeder Kandidat wird gestartet und nur angenommen, wenn er sich als echtes FFmpeg ausweist.</summary>
 public static class FfmpegLocator
 {
-    public static FfmpegPaths? Locate(string? configuredPath, string? appDirectory, string? localAppData)
+    /// <summary>Protokoll für abgelehnte Kandidaten. Wird von der App gesetzt.</summary>
+    public static Action<string>? LogRejected { get; set; }
+
+    static readonly Dictionary<string, (long Ticks, long Length, bool Ok, string Reason, string Version)> Cache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly object Gate = new();
+    static readonly HashSet<string> Logged = new(StringComparer.OrdinalIgnoreCase);
+
+    public static FfmpegPaths? Locate(string? configuredPath, string? appDirectory, string? localAppData, string? dataDirectory = null)
     {
-        foreach (var candidate in Candidates(configuredPath, appDirectory, localAppData))
+        foreach (var candidate in Candidates(configuredPath, appDirectory, localAppData, dataDirectory))
         {
             if (IsFfmpeg(candidate, out var paths)) return paths;
         }
         return null;
     }
 
-    public static IEnumerable<string> Candidates(string? configuredPath, string? appDirectory, string? localAppData)
+    public static IEnumerable<string> Candidates(string? configuredPath, string? appDirectory, string? localAppData, string? dataDirectory = null)
     {
+        // 1. Vom Nutzer gewählte Datei
         if (!string.IsNullOrWhiteSpace(configuredPath))
         {
             yield return configuredPath;
             if (Directory.Exists(configuredPath))
                 yield return Path.Combine(configuredPath, Exe("ffmpeg"));
         }
+        // 2. Von Desk Control selbst geladenes FFmpeg
+        if (!string.IsNullOrWhiteSpace(dataDirectory))
+        {
+            yield return Path.Combine(dataDirectory, "ffmpeg", Exe("ffmpeg"));
+            yield return Path.Combine(dataDirectory, Exe("ffmpeg"));
+        }
+        // 3. Neben der Programmdatei
         if (!string.IsNullOrWhiteSpace(appDirectory))
+        {
             yield return Path.Combine(appDirectory, Exe("ffmpeg"));
+            yield return Path.Combine(appDirectory, "ffmpeg", Exe("ffmpeg"));
+        }
+        // 4. Früheres Convy
         if (!string.IsNullOrWhiteSpace(localAppData))
         {
             yield return Path.Combine(localAppData, "Convy", "ffmpeg", Exe("ffmpeg"));
             yield return Path.Combine(localAppData, "Convy", Exe("ffmpeg"));
         }
-        yield return Exe("ffmpeg");
+        // 5. PATH, ohne Python-Scripts-Ordner
+        foreach (var hit in AllOnPath(Exe("ffmpeg")))
+            yield return hit;
+        // 6. Weitere bekannte Orte, kein Durchsuchen der ganzen Festplatte
+        foreach (var known in KnownLocations())
+            yield return known;
+    }
+
+    static IEnumerable<string> KnownLocations()
+    {
+        var list = new List<string>();
+        void Add(string? root, params string[] parts)
+        {
+            if (string.IsNullOrWhiteSpace(root)) return;
+            try { list.Add(Path.Combine(new[] { root }.Concat(parts).ToArray())); } catch { }
+        }
+        var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        foreach (var root in new[] { pf, pf86 })
+        {
+            Add(root, "ffmpeg", "bin", Exe("ffmpeg"));
+            Add(root, "ffmpeg", Exe("ffmpeg"));
+        }
+        Add(local, "Microsoft", "WinGet", "Links", Exe("ffmpeg"));
+        Add(programData, "chocolatey", "bin", Exe("ffmpeg"));
+        Add(profile, "scoop", "shims", Exe("ffmpeg"));
+        Add(local, "Programs", "ffmpeg", "bin", Exe("ffmpeg"));
+        return list;
+    }
+
+    /// <summary>True, wenn der Ordner ein Python-Scripts-Ordner oder ein pip-Starter-Ordner ist.</summary>
+    public static bool IsPythonScriptsFolder(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory)) return false;
+        var parts = directory.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (parts[i].Equals("Scripts", StringComparison.OrdinalIgnoreCase) &&
+                parts.Take(i).Any(p => p.StartsWith("Python", StringComparison.OrdinalIgnoreCase) || p.Equals("pipx", StringComparison.OrdinalIgnoreCase) || p.StartsWith("venv", StringComparison.OrdinalIgnoreCase) || p.Equals(".venv", StringComparison.OrdinalIgnoreCase)))
+                return true;
+            if (parts[i].Equals("site-packages", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
     }
 
     static bool IsFfmpeg(string path, out FfmpegPaths paths)
     {
         paths = default!;
         string? ffmpeg = null;
+        var fromPath = false;
         if (File.Exists(path) && LooksLikeFfmpeg(path)) ffmpeg = path;
         else if (Directory.Exists(path))
         {
             var nested = Path.Combine(path, Exe("ffmpeg"));
             if (File.Exists(nested)) ffmpeg = nested;
         }
-        else if (path == Exe("ffmpeg") || path == "ffmpeg")
-        {
-            var onPath = FindOnPath(Exe("ffmpeg"));
-            if (onPath is not null) ffmpeg = onPath;
-        }
         if (ffmpeg is null) return false;
+        fromPath = path == Exe("ffmpeg");
+        _ = fromPath;
+        if (!Validate(ffmpeg, out _)) return false;
         var dir = Path.GetDirectoryName(ffmpeg);
         var probe = dir is null ? null : Path.Combine(dir, Exe("ffprobe"));
-        if (probe is not null && !File.Exists(probe)) probe = FindOnPath(Exe("ffprobe"));
-        paths = new FfmpegPaths(Path.GetFullPath(ffmpeg), probe is not null && File.Exists(probe) ? Path.GetFullPath(probe) : null);
+        if (probe is null || !File.Exists(probe) || !ValidateProbe(probe))
+        {
+            probe = null;
+            foreach (var hit in AllOnPath(Exe("ffprobe")))
+            {
+                if (IsPythonScriptsFolder(Path.GetDirectoryName(hit))) continue;
+                if (ValidateProbe(hit)) { probe = hit; break; }
+            }
+        }
+        paths = new FfmpegPaths(Path.GetFullPath(ffmpeg), probe is not null ? Path.GetFullPath(probe) : null);
         return true;
+    }
+
+    /// <summary>Startet den Kandidaten mit -version und -encoders. Nur echtes FFmpeg wird angenommen.</summary>
+    public static bool Validate(string path, out string reason) => ValidateCore(path, "ffmpeg", out reason);
+
+    public static bool ValidateProbe(string path) => ValidateCore(path, "ffprobe", out _);
+
+    static bool ValidateCore(string path, string tool, out string reason)
+    {
+        reason = "";
+        string full;
+        long ticks, length;
+        try
+        {
+            full = Path.GetFullPath(path);
+            var fi = new FileInfo(full);
+            if (!fi.Exists) { reason = "Datei fehlt"; return false; }
+            ticks = fi.LastWriteTimeUtc.Ticks;
+            length = fi.Length;
+        }
+        catch (Exception ex) { reason = "nicht lesbar: " + ex.Message; return false; }
+
+        lock (Gate)
+        {
+            if (Cache.TryGetValue(full, out var c) && c.Ticks == ticks && c.Length == length)
+            {
+                reason = c.Reason;
+                return c.Ok;
+            }
+        }
+
+        var ok = false;
+        var version = "";
+        try
+        {
+            var (started, exit, output) = Run(full, ["-hide_banner", "-version"], 5000);
+            if (!started) reason = "ließ sich nicht starten";
+            else if (output is null) reason = "hat bei -version nicht rechtzeitig geantwortet";
+            else
+            {
+                var first = output.TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+                if (!first.StartsWith(tool + " version", StringComparison.OrdinalIgnoreCase))
+                {
+                    var snippet = first.Replace('\r', ' ').Replace('\n', ' ').Trim();
+                    if (snippet.Length > 120) snippet = snippet[..120];
+                    reason = "Ausgabe von -version beginnt nicht mit \"" + tool + " version\"" + (snippet.Length > 0 ? " (Ausgabe: " + snippet + ")" : " (keine Ausgabe, Code " + exit + ")");
+                }
+                else
+                {
+                    var parts = first.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length >= 3) version = parts[2];
+                    if (tool == "ffprobe") ok = true;
+                    else
+                    {
+                        var (s2, _, enc) = Run(full, ["-hide_banner", "-encoders"], 8000);
+                        if (!s2 || enc is null) reason = "-encoders hat nicht rechtzeitig geantwortet";
+                        else if (!enc.Contains("Encoders:", StringComparison.OrdinalIgnoreCase) && !System.Text.RegularExpressions.Regex.IsMatch(enc, @"(?m)^\s*[VAS][F.][S.][X.][B.][D.]\s+\S+"))
+                            reason = "-encoders liefert keine Encoderliste";
+                        else ok = true;
+                    }
+                }
+            }
+        }
+        catch (Exception ex) { reason = "Prüfung fehlgeschlagen: " + ex.Message; }
+
+        lock (Gate) Cache[full] = (ticks, length, ok, reason, version);
+        if (!ok)
+        {
+            bool first;
+            lock (Gate) first = Logged.Add(full + "|" + ticks + "|" + reason);
+            if (first) { try { LogRejected?.Invoke("FFmpeg-Kandidat abgelehnt: " + full + " – " + reason); } catch { } }
+        }
+        return ok;
+    }
+
+    /// <summary>Version des geprüften FFmpeg, leer wenn unbekannt.</summary>
+    public static string VersionOf(string path)
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            lock (Gate) if (Cache.TryGetValue(full, out var c)) return c.Version;
+        }
+        catch { }
+        return "";
+    }
+
+    public static void ClearCache()
+    {
+        lock (Gate) { Cache.Clear(); Logged.Clear(); }
+    }
+
+    /// <summary>Startet, liefert (gestartet, Exitcode, Ausgabe) oder (true, -1, null) bei Zeitüberschreitung.</summary>
+    static (bool Started, int Exit, string? Output) Run(string exe, string[] args, int timeoutMs)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = exe,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        Process? p;
+        try { p = Process.Start(psi); }
+        catch { return (false, -1, null); }
+        if (p is null) return (false, -1, null);
+        using (p)
+        {
+            try { p.StandardInput.Close(); } catch { }
+            var o = p.StandardOutput.ReadToEndAsync();
+            var e = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(timeoutMs))
+            {
+                try { p.Kill(true); } catch { }
+                return (true, -1, null);
+            }
+            try { p.WaitForExit(); } catch { }
+            return (true, p.ExitCode, o.GetAwaiter().GetResult() + "\n" + e.GetAwaiter().GetResult());
+        }
     }
 
     static bool LooksLikeFfmpeg(string path)
@@ -343,20 +542,38 @@ public static class FfmpegLocator
         return name.Equals("ffmpeg", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static string? FindOnPath(string fileName)
+    public static string? FindOnPath(string fileName) => AllOnPath(fileName).FirstOrDefault();
+
+    /// <summary>Alle Treffer im PATH in Reihenfolge, Python-Scripts-Ordner ausgelassen.</summary>
+    public static IEnumerable<string> AllOnPath(string fileName)
     {
         var pathEnv = Environment.GetEnvironmentVariable("PATH");
-        if (string.IsNullOrEmpty(pathEnv)) return null;
+        if (string.IsNullOrEmpty(pathEnv)) yield break;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
+            string candidate;
+            string clean;
             try
             {
-                var candidate = Path.Combine(dir.Trim(), fileName);
-                if (File.Exists(candidate)) return candidate;
+                clean = dir.Trim().Trim('"');
+                if (IsPythonScriptsFolder(clean))
+                {
+                    var skipped = Path.Combine(clean, fileName);
+                    if (File.Exists(skipped))
+                    {
+                        bool first;
+                        lock (Gate) first = Logged.Add("skip|" + skipped);
+                        if (first) { try { LogRejected?.Invoke("FFmpeg-Kandidat übersprungen: " + skipped + " – liegt in einem Python-Scripts-Ordner (oft ein pip-Starter, kein echtes FFmpeg)"); } catch { } }
+                    }
+                    continue;
+                }
+                candidate = Path.Combine(clean, fileName);
+                if (!File.Exists(candidate)) continue;
             }
-            catch (Exception) { /* ungültiger PATH-Eintrag */ }
+            catch (Exception) { continue; /* ungültiger PATH-Eintrag */ }
+            if (seen.Add(candidate)) yield return candidate;
         }
-        return null;
     }
 
     public static string Exe(string name)

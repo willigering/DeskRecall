@@ -32,16 +32,11 @@ internal sealed class ConversionService
 
     public FfmpegPaths? LocateFfmpeg()
     {
-        // Das von Convy selbst geladene FFmpeg hat Vorrang vor irgendeiner (evtl. alten) Version im PATH.
-        var own = Path.Combine(_dataDirectory, "ffmpeg", FfmpegLocator.Exe("ffmpeg"));
-        if (string.IsNullOrWhiteSpace(_configuredFfmpeg()) && File.Exists(own))
-        {
-            var ownTools = FfmpegLocator.Locate(own, null, null);
-            if (ownTools is not null) return ownTools;
-        }
+        FfmpegLocator.LogRejected ??= message => Log.Info(message);
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return FfmpegLocator.Locate(_configuredFfmpeg(), _appDirectory, local)
-            ?? FfmpegLocator.Locate(null, Path.Combine(_dataDirectory, "ffmpeg"), null);
+        // Reihenfolge: gewählte Datei, eigener Datenordner, neben der EXE, Convy, PATH, bekannte Orte.
+        // Ungültige Kandidaten (z. B. ein pip-Starter namens ffmpeg.exe) werden übersprungen.
+        return FfmpegLocator.Locate(_configuredFfmpeg(), _appDirectory, local, _dataDirectory);
     }
 
     /// <summary>Holt ein verkleinertes Vorschaubild an der gewünschten Stelle (für die Bildauswahl).</summary>

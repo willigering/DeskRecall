@@ -176,7 +176,7 @@ internal static class ScreenshotRunner
 
     sealed class PreviewHost : IConversionHost
     {
-        public string FfmpegStatusText() => "Gefunden: C:\\Users\\Willi\\AppData\\Local\\DeskRecall\\ffmpeg\\ffmpeg.exe";
+        public string FfmpegStatusText() => "In Verwendung: FFmpeg 8.0 – Pfad: C:\\Users\\Willi\\AppData\\Local\\DeskRecall\\ffmpeg\\ffmpeg.exe";
         public bool FfmpegFound => true;
         public string HookStatusText => "Bereit – Datei im Explorer oder auf dem Desktop gedrückt halten.";
         public bool IsBusy => false;

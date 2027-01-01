@@ -115,9 +115,9 @@ public class FfmpegTests
         try
         {
             var exe = Path.Combine(dir, FfmpegLocator.Exe("ffmpeg"));
-            File.WriteAllText(exe, "fake");
+            File.Copy("/usr/bin/ffmpeg", exe);
             var probe = Path.Combine(dir, FfmpegLocator.Exe("ffprobe"));
-            File.WriteAllText(probe, "fake");
+            File.Copy("/usr/bin/ffprobe", probe);
             var found = FfmpegLocator.Locate(null, dir, Path.GetTempPath());
             Assert.NotNull(found);
             Assert.True(File.Exists(found!.Ffmpeg));
@@ -137,7 +137,7 @@ public class FfmpegTests
         try
         {
             var exe = Path.Combine(dir, FfmpegLocator.Exe("ffmpeg"));
-            File.WriteAllText(exe, "fake");
+            File.Copy("/usr/bin/ffmpeg", exe);
             var found = FfmpegLocator.Locate(exe, Path.GetTempPath(), Path.GetTempPath());
             Assert.Equal(Path.GetFullPath(exe), found!.Ffmpeg);
         }

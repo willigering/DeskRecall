@@ -128,6 +128,14 @@ public sealed class ConversionSettingsViewModel : ObservableObject
     {
         var dlg = new OpenFileDialog { Title = "ffmpeg.exe wählen", Filter = "ffmpeg.exe|ffmpeg.exe|Programme|*.exe" };
         if (dlg.ShowDialog() != true) return;
+        if (!DeskRecall.Conversion.FfmpegLocator.Validate(dlg.FileName, out var reason))
+        {
+            DeskRecall.Views.MessageDialog.ShowConfirm("Keine gültige ffmpeg.exe",
+                "Die gewählte Datei ist kein funktionierendes FFmpeg:\n" + dlg.FileName + "\nGrund: " + reason +
+                "\n\nBitte die echte ffmpeg.exe wählen oder „FFmpeg herunterladen“ verwenden.", "OK", null, false, null);
+            RefreshStatus();
+            return;
+        }
         C.FfmpegPath = dlg.FileName;
         Commit(nameof(FfmpegPath));
         RefreshStatus();

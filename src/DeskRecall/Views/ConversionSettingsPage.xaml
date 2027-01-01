@@ -128,13 +128,12 @@
         <Border Style="{StaticResource SettingsCard}">
             <StackPanel>
                 <TextBlock Text="FFmpeg" />
-                <TextBlock Text="{Binding FfmpegStatus}" Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,2,0,10" />
+                <TextBlock Text="{Binding FfmpegStatus}" Foreground="{StaticResource TextBrush}" FontSize="15" TextWrapping="Wrap" Margin="0,2,0,10" />
                 <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource PrimaryButton}" Content="FFmpeg herunterladen" Command="{Binding DownloadFfmpegCommand}" MinWidth="180" Margin="0,0,8,0"
-                            Visibility="{Binding FfmpegFound, Converter={StaticResource BoolToVisInv}}" />
-                    <Button Style="{StaticResource SecondaryButton}" Content="ffmpeg.exe wählen …" Command="{Binding ChooseFfmpegCommand}" MinWidth="160" Margin="0,0,8,0" />
-                    <Button Style="{StaticResource SecondaryButton}" Content="Automatisch suchen" Command="{Binding AutoFfmpegCommand}" MinWidth="160"
-                            Visibility="{Binding FfmpegPath, Converter={StaticResource NullToVis}}" />
+                    <Button Style="{StaticResource PrimaryButton}" Content="FFmpeg herunterladen" Command="{Binding DownloadFfmpegCommand}" MinWidth="180" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource SecondaryButton}" Content="ffmpeg.exe auswählen" Command="{Binding ChooseFfmpegCommand}" MinWidth="170" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource SecondaryButton}" Content="Zurücksetzen" Command="{Binding AutoFfmpegCommand}" MinWidth="130"
+                            ToolTip="Wieder automatisch nach FFmpeg suchen" />
                 </StackPanel>
                 <TextBlock Text="Bilder brauchen kein FFmpeg. Für Video und Audio lädt Desk Control FFmpeg nur auf Wunsch von github.com/BtbN/FFmpeg-Builds (ca. 150 MB). Ein vorhandenes FFmpeg aus Convy wird automatisch mitbenutzt." Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,10,0,0" />
             </StackPanel>

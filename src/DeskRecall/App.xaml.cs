@@ -121,6 +121,7 @@ public partial class App : Application
         // Eingebaute Datei-Umwandlung (früher Convy): gleicher Prozess, gleiches Symbol im Infobereich
         _conversion = _services.GetRequiredService<ConversionController>();
         _conversion.StatusChanged += () => Dispatcher.BeginInvoke(UpdateTrayToolTip);
+        _conversion.SettingsRequested += () => Dispatcher.BeginInvoke(() => OpenSettings("convert"));
         try { _conversion.Start(e.Args); }
         catch (Exception ex) { log.Error("Umwandeln", "Umwandeln konnte nicht gestartet werden", ex); }
 

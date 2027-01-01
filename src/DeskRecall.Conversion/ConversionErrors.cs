@@ -4,7 +4,7 @@
 public static class ConversionErrors
 {
     public const string FfmpegMissing =
-        "FFmpeg wurde nicht gefunden. Für Video und Audio braucht Desk Control FFmpeg. Du kannst es unter Einstellungen → Umwandeln herunterladen oder dort eine vorhandene ffmpeg.exe auswählen. Bilder funktionieren ohne FFmpeg.";
+        "FFmpeg wurde nicht gefunden. Für Video und Audio braucht Desk Control FFmpeg. Du kannst es unter Einstellungen → Umwandeln mit „FFmpeg herunterladen“ laden oder dort mit „ffmpeg.exe auswählen“ eine vorhandene ffmpeg.exe angeben. Bilder funktionieren ohne FFmpeg.";
 
     public static string FromFfmpeg(string err, ConversionPlan plan)
     {
@@ -17,7 +17,7 @@ public static class ConversionErrors
             return "In dieser Datei wurde kein passender Video- oder Toninhalt gefunden.";
         }
         if (e.Contains("Unknown encoder", StringComparison.OrdinalIgnoreCase))
-            return "Das verwendete FFmpeg kann dieses Format nicht erzeugen (ein Encoder fehlt). Bitte unter Einstellungen → Umwandeln ein vollständiges FFmpeg herunterladen.";
+            return "Das verwendete FFmpeg kann dieses Format nicht erzeugen (ein Encoder fehlt). Bitte unter Einstellungen → Umwandeln „FFmpeg herunterladen“ verwenden.";
         if (e.Contains("Invalid data found", StringComparison.OrdinalIgnoreCase) ||
             e.Contains("moov atom not found", StringComparison.OrdinalIgnoreCase))
             return "Die Datei konnte nicht gelesen werden. Sie ist beschädigt oder hat ein unbekanntes Format.";
@@ -39,7 +39,7 @@ public static class ConversionErrors
         var e = err ?? string.Empty;
         var where = caps.Describe();
         if (FfmpegOptionProblem(e))
-            return where + " kennt eine Option oder einen Encoder nicht, den die Umwandlung braucht. Bitte FFmpeg aktualisieren: unter Einstellungen → Umwandeln „FFmpeg herunterladen“ oder eine aktuelle ffmpeg.exe auswählen.";
+            return where + " kennt eine Option oder einen Encoder nicht, den die Umwandlung braucht. Bitte FFmpeg aktualisieren: unter Einstellungen → Umwandeln „FFmpeg herunterladen“ oder „ffmpeg.exe auswählen“.";
         if (e.Contains("Unknown encoder", StringComparison.OrdinalIgnoreCase) || e.Contains("Error selecting an encoder", StringComparison.OrdinalIgnoreCase) || e.Contains("Encoder not found", StringComparison.OrdinalIgnoreCase))
             return where + " kann dieses Format nicht erzeugen, weil der passende Encoder fehlt. Bitte FFmpeg aktualisieren: unter Einstellungen → Umwandeln „FFmpeg herunterladen“.";
         return FromFfmpeg(e, plan) + " (" + where + ")";

@@ -42,6 +42,9 @@ public sealed class ConversionController : IConversionHost, IDisposable
     bool _contextMenuRegistered;
     bool _started;
 
+    /// <summary>Öffnet die Einstellungen auf der Seite „Umwandeln“.</summary>
+    public event Action? SettingsRequested;
+
     public ConversionController(ISettingsService settings, ILogService log)
     {
         _settings = settings;
@@ -318,11 +321,12 @@ public sealed class ConversionController : IConversionHost, IDisposable
         {
             if (_conversion.NeedsFfmpeg(plan) && _conversion.LocateFfmpeg() is null)
             {
-                var download = Dialogs.Ask("FFmpeg fehlt",
-                    "Für Video- und Audio-Umwandlungen braucht Desk Control FFmpeg. Soll es jetzt heruntergeladen werden (ca. 150 MB, einmalig)? Bilder funktionieren auch ohne.",
-                    "Herunterladen", "Später");
-                if (!download) return;
-                if (!await DownloadFfmpegAsync() || _conversion.LocateFfmpeg() is null) return;
+                var openSettings = Dialogs.Ask("FFmpeg fehlt",
+                    "Für diese Umwandlung braucht Desk Control ein funktionierendes FFmpeg, es wurde aber keines gefunden.\n\n" +
+                    "Öffne Einstellungen → Umwandeln. Dort kannst du mit „FFmpeg herunterladen“ ein FFmpeg laden oder mit „ffmpeg.exe auswählen“ eine vorhandene ffmpeg.exe angeben. Bilder funktionieren ohne FFmpeg.",
+                    "Einstellungen öffnen", "Schließen");
+                if (openSettings) SettingsRequested?.Invoke();
+                return;
             }
 
             if (plan.Profile.Settings.ExportFrame)
@@ -374,6 +378,12 @@ public sealed class ConversionController : IConversionHost, IDisposable
 
     void ShowError(string message)
     {
+        // Die Fortschrittskarte nicht mit „Wird umgewandelt“ stehen lassen, solange die Fehlermeldung offen ist.
+        try
+        {
+            if (_jobs.Count <= 1) { _card?.Close(); _card = null; BusyText = null; StatusChanged?.Invoke(); }
+        }
+        catch (Exception ex) { Log.Error("Fortschrittskarte konnte nicht geschlossen werden.", ex); _card = null; }
         try { Dialogs.Show("Umwandlung fehlgeschlagen", message + "\n\nDas Umwandeln-Menü funktioniert weiter: Datei gedrückt halten oder mit der mittleren Maustaste anklicken."); }
         catch (Exception ex) { Log.Error("Fehlermeldung konnte nicht angezeigt werden.", ex); }
     }
@@ -452,8 +462,14 @@ public sealed class ConversionController : IConversionHost, IDisposable
         if (_conversion is null) return "Wird geprüft …";
         var found = _conversion.LocateFfmpeg();
         if (found is not null)
-            return "Gefunden: " + found.Ffmpeg + (found.Ffprobe is null ? " – ffprobe fehlt" : "");
-        return "Nicht gefunden – nur für Video und Audio nötig. Bilder gehen ohne.";
+        {
+            var version = FfmpegLocator.VersionOf(found.Ffmpeg);
+            if (string.IsNullOrWhiteSpace(version)) version = FfmpegCapabilities.Get(found.Ffmpeg).Version;
+            return "In Verwendung: FFmpeg " + (string.IsNullOrWhiteSpace(version) ? "(Version unbekannt)" : version)
+                + " – Pfad: " + found.Ffmpeg
+                + (found.Ffprobe is null ? " – ffprobe fehlt – die Bildauswahl aus Videos ist eingeschränkt." : "");
+        }
+        return "FFmpeg: nicht gefunden. Video und Audio lassen sich erst umwandeln, wenn ein gültiges FFmpeg vorhanden ist. Bilder gehen ohne.";
     }
 
     public async Task<bool> DownloadFfmpegAsync()
