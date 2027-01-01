@@ -18,17 +18,14 @@ public class FfmpegValidationTests : IDisposable
     {
         Directory.CreateDirectory(dir);
         var exe = Path.Combine(dir, FfmpegLocator.Exe("ffmpeg"));
-        File.WriteAllText(exe, "#!/bin/sh\necho 'Traceback (most recent call last):' >&2\necho \"ModuleNotFoundError: No module named 'ffmpeg'\" >&2\nexit 1\n");
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return exe;
+        return FfmpegStub.Place(dir, "ffmpeg", "fake");
     }
 
     string Real(string dir)
     {
         Directory.CreateDirectory(dir);
         var exe = Path.Combine(dir, FfmpegLocator.Exe("ffmpeg"));
-        File.Copy("/usr/bin/ffmpeg", exe, true);
-        return exe;
+        return FfmpegStub.Place(dir, "ffmpeg", "real");
     }
 
     [Fact]
@@ -101,7 +98,7 @@ public class FfmpegValidationTests : IDisposable
         var dir = Path.Combine(_root, "wechsel");
         var exe = Fake(dir);
         Assert.False(FfmpegLocator.Validate(exe, out _));
-        File.Copy("/usr/bin/ffmpeg", exe, true);
+        FfmpegStub.Place(dir, "ffmpeg", "real");
         File.SetLastWriteTimeUtc(exe, DateTime.UtcNow.AddMinutes(1));
         Assert.True(FfmpegLocator.Validate(exe, out _));
     }
@@ -111,9 +108,7 @@ public class FfmpegValidationTests : IDisposable
     {
         var dir = Path.Combine(_root, "haengt");
         Directory.CreateDirectory(dir);
-        var exe = Path.Combine(dir, "ffmpeg");
-        File.WriteAllText(exe, "#!/bin/sh\nsleep 30\n");
-        File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var exe = FfmpegStub.Place(dir, "ffmpeg", "hang");
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Assert.False(FfmpegLocator.Validate(exe, out var reason));
         Assert.Contains("rechtzeitig", reason);
